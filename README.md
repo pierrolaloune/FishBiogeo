@@ -39,39 +39,22 @@ FishBiogeo/
 
 # Data availability
 
-All the data needed to rerun the analysis are in `dataPrepared/`. Nothing has to be downloaded.
-
-## Processed data
+The data used in this study are available on GitHub (https://github.com/pierrolaloune/FishBiogeo). FishMORPH data are available at https://onlinelibrary.wiley.com/doi/10.1111/geb.13395. The occurrence database from Tedesco et al., 2017 is available at https://doi.org/10.6084/m9.figshare.c.3739145. The phylogenetic database from Rabosky et al., 2019 is available at https://doi.org/10.5061/dryad.fc71cp4. FishBase is available at https://www.fishbase.org/. Source data are provided with this paper.
 
 | Dataset | Content | Source / access |
 |---|---|---|
-| `GloBasinFish.csv` | Occurrences of freshwater fish species in drainage basins, with native/exotic status, extinction status, country and realm (column `Ecoregion`). Semicolon-separated. | Global database of freshwater fish occurrences in drainage basins |
+| `GloBasinFish.csv` | Occurrences of freshwater fish species in drainage basins, with native/exotic status, extinction status, country and realm (column `Ecoregion`). Semicolon-separated. | Tedesco et al., 2017 |
 | `TraitFishImputed.txt` | 11 morphological traits (missing values imputed) and IUCN status per species | Previous study ([FishUsage](https://github.com/pierrolaloune/FishUsage)) |
 | `pca_trait.rds` | PCA of the 11 traits for 8,970 species: scores on the first four axes, loadings, and the species x use table (`uses`) | Previous study ([FishUsage](https://github.com/pierrolaloune/FishUsage)) |
 | `tpd_trait.rds` | Trait probability density of each species in the four-axis PCA space | Previous study ([FishUsage](https://github.com/pierrolaloune/FishUsage)) |
 | `FishMORPH_Traits.rds` | Taxonomy (order, family) of each species | FISHMORPH database |
-| `FishMORPH_Phylogeny.rds` | Phylogenetic tree of the species (`ape::phylo`, 10,705 tips), names matching FISHMORPH | |
-| `realms_dissolved.rds` | Polygons of the six realms (`sf`) | Drainage basins dissolved by realm with `build_realms_from_basins()` (`000_Function.R`) |
-| `phylopic_manifest.csv` | PhyloPic image chosen for each family (UUID, attribution, licence) | PhyloPic |
-| `phylopic_silhouettes.rds` | Local copy of these images | PhyloPic |
-
-## Original data (not included)
-
-The raw occurrence tables and the drainage basin shapefile used to build `GloBasinFish.csv` and `realms_dissolved.rds` are not redistributed here. No script reads them.
-
-`TraitFishImputed.txt`, `pca_trait.rds` and `tpd_trait.rds` are used as they are. The code that builds them is in the [FishUsage](https://github.com/pierrolaloune/FishUsage) repository.
+| `FishMORPH_Phylogeny.rds` | Phylogenetic tree of the species (`ape::phylo`, 10,705 tips), names matching FISHMORPH | Rabosky et al., 2019 |
 
 # Reproducing the analysis
 
-Tested with **R 4.3.2** on Windows 11. Follow the steps in order.
+Requires R 4.3 or later (tested with **R 4.3.2** on Windows 11). Follow the steps in order.
 
-## Step 1. Install R and RStudio
-
-- Install R (4.3 or later): https://cran.r-project.org
-- Install RStudio (optional, the steps below assume it): https://posit.co/download/rstudio-desktop/
-- macOS and Linux only: the `sf` package needs the system libraries GDAL, GEOS and PROJ. Install them first: https://r-spatial.github.io/sf/#installing. Nothing to do on Windows.
-
-## Step 2. Download the repository
+## Step 1. Download the repository
 
 With git:
 
@@ -81,7 +64,7 @@ git clone https://github.com/pierrolaloune/FishBiogeo.git
 
 Without git: on the GitHub page, click **Code > Download ZIP** and unzip it. The folder is then called `FishBiogeo-main`, which changes nothing.
 
-## Step 3. Open the project
+## Step 2. Open the project
 
 Double-click `fishBiogeo.Rproj`. RStudio opens with the working directory set to the repository root. All paths in the scripts are relative to this folder.
 
@@ -99,7 +82,7 @@ file.exists("dataPrepared/GloBasinFish.csv")
 
 Start from an empty session. In RStudio: **Session > Restart R**.
 
-## Step 4. Install the packages
+## Step 3. Install the packages
 
 ```r
 source("scripts/000_Library.R")
@@ -121,7 +104,7 @@ Versions used for the analysis:
 | ape | 5.8.1 | moments | 0.14.1 |
 | mvtnorm | 1.3.3 | | |
 
-## Step 5. Run the whole analysis
+## Step 4. Run the whole analysis
 
 ```r
 source("scripts/000_Run_All.R")
@@ -129,13 +112,13 @@ source("scripts/000_Run_All.R")
 
 The console prints `Running scripts/...` at the start of each script. Messages such as `Picking joint bandwidth of ...` or the `sf` note on planar coordinates are expected. Most scripts run in under a minute.
 
-> **Cached null models [LONG].** The two slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 01) and `output/overlap_ecoregion_ses_pvalues.rds` (script 04a), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the two files before Step 5. They run in parallel on all CPU cores but two.
+> **Cached null models [LONG].** The two slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 01) and `output/overlap_ecoregion_ses_pvalues.rds` (script 04a), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the two files before Step 4. They run in parallel on all CPU cores but two.
 >
 > **Same results at every run.** Every null model uses a fixed seed.
 >
 > **No internet needed** once the packages are installed. PhyloPic is only queried if an image listed in `phylopic_manifest.csv` is missing from `phylopic_silhouettes.rds`.
 
-## Step 6 (optional). Run the scripts one by one
+## Step 5 (optional). Run the scripts one by one
 
 Each script loads its own packages, functions and data. It can be run alone once the scripts it depends on have been run at least once.
 
@@ -160,7 +143,7 @@ Each script loads its own packages, functions and data. It can be run alone once
 | 17 | `S04_Table_Families_Realm.R` | 00a |
 | | `X01` to `X04` (not in `000_Run_All.R`) | 00a, plus 00b for X02 |
 
-## Step 7. Find the results
+## Step 6. Find the results
 
 Tables and R objects are written to `output/`, figures to `figures/<script name>/`.
 
@@ -179,10 +162,10 @@ Tables and R objects are written to `output/`, figures to `figures/<script name>
 
 # Troubleshooting
 
-- `cannot open file 'scripts/000_Library.R'`: the working directory is not the repository root. Go back to Step 3.
+- `cannot open file 'scripts/000_Library.R'`: the working directory is not the repository root. Go back to Step 2.
 - `there is no package called 'missForest'` when `funspace` loads: run `install.packages("missForest")`, then restart R.
-- `sf` does not install on macOS or Linux: install GDAL, GEOS and PROJ first (Step 1).
-- A script stops because a file in `output/` is missing: run the scripts listed in "Run first" (Step 6).
+- `sf` does not install on macOS or Linux: install GDAL, GEOS and PROJ first (https://r-spatial.github.io/sf/#installing).
+- A script stops because a file in `output/` is missing: run the scripts listed in "Run first" (Step 5).
 
 # Contact
 
