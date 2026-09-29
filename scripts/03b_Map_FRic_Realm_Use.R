@@ -26,6 +26,7 @@ eco_dark <- setNames(
 )
 
 col_shared <- "grey88"
+col_stem   <- "grey75"
 n_reps     <- 999
 seed_fric  <- 123
 
@@ -218,6 +219,8 @@ p_ses <- ggplot(ses_long, aes(x = SES, y = y_pos, color = Realm)) +
   geom_hline(data = realm_sep, aes(yintercept = y, color = Realm),
              linewidth = 0.2, alpha = 0.35) +
   geom_vline(xintercept = 0, color = "grey60", linewidth = 0.3) +
+  geom_segment(aes(x = 0, xend = SES, yend = y_pos), color = col_stem,
+               linewidth = 0.35, lineend = "round", na.rm = TRUE) +
   geom_point(aes(fill = point_fill, shape = point_shape), size = 2.2, stroke = 0.8) +
   facet_grid(. ~ Usage, scales = "fixed") +
   scale_y_continuous(

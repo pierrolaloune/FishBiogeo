@@ -1908,7 +1908,17 @@ draw_all_realms_funspace <- function(pca_trait, eco_species_all, ecoregions, usa
 
 make_ridges <- function(df_long_in, world_long_in, axis_levels, realm_levels,
                         use_order, palette, world_y_offset = 0.5, base_size = 12,
-                        ridge_linewidth = 0.5, world_linewidth = 0.5) {
+                        ridge_linewidth = 0.5, world_linewidth = 0.5,
+                        core_bands = NULL, band_fill = "grey80", band_alpha = 0.6) {
+  band_layer <- if (!is.null(core_bands)) {
+    geom_rect(
+      data = core_bands %>%
+        mutate(use = factor(use, levels = use_order), axis = factor(axis, levels = axis_levels)),
+      aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
+      inherit.aes = FALSE, fill = band_fill, alpha = band_alpha
+    )
+  }
+
   df_ridges <- df_long_in %>%
     mutate(
       realm = factor(as.character(realm), levels = realm_levels),
@@ -1925,6 +1935,7 @@ make_ridges <- function(df_long_in, world_long_in, axis_levels, realm_levels,
     )
 
   ggplot() +
+    band_layer +
     ggridges::geom_density_ridges(
       data = df_ridges,
       aes(x = score_plot, y = fct_rev(realm), fill = realm),
@@ -2184,6 +2195,153 @@ plot_morphospace_row <- function(contours_all, pc_set_name, usage_levels, eco_le
       legend.position = "none",
       strip.text = element_blank()
     )
+}
+
+# --- Figures: morphospace core ------------------------------------------------
+
+polygons_only <- function(geom) {
+  if (length(geom) == 0 || all(sf::st_is_empty(geom))) {
+    return(sf::st_sfc(sf::st_multipolygon()))
+  }
+  if (any(sf::st_geometry_type(geom) == "GEOMETRYCOLLECTION")) {
+    geom <- sf::st_collection_extract(geom, "POLYGON")
+  }
+  sf::st_union(geom)
+}
+
+contours_to_sf <- function(ctr_df) {
+  rings <- split(ctr_df[, c("x", "y")], ctr_df$piece) %>%
+    purrr::map(function(p) {
+      xy <- as.matrix(p)
+      if (!identical(xy[1, ], xy[nrow(xy), ])) xy <- rbind(xy, xy[1, ])
+      if (nrow(xy) < 4) return(NULL)
+      sf::st_make_valid(sf::st_sfc(sf::st_polygon(list(xy))))
+    }) %>%
+    purrr::compact()
+
+  if (length(rings) == 0) return(NULL)
+
+  # Nested contour pieces are holes: even-odd fill via symmetric difference
+  polygons_only(sf::st_make_valid(Reduce(sf::st_sym_difference, rings)))
+}
+
+sfc_to_polygon_df <- function(geom) {
+  if (length(geom) == 0 || all(sf::st_is_empty(geom))) {
+    return(tibble(x = numeric(), y = numeric(), poly = numeric(), ring = numeric()))
+  }
+  xy <- sf::st_coordinates(sf::st_cast(geom, "MULTIPOLYGON"))
+  tibble(x = xy[, "X"], y = xy[, "Y"], poly = xy[, "L2"], ring = xy[, "L1"])
+}
+
+compute_morphospace_core <- function(contours_all, pc_set_name, usage_levels, realm_levels) {
+  dat <- contours_all %>% filter(PCset == pc_set_name, Ecoregion %in% realm_levels)
+
+  per_use <- purrr::map(usage_levels, function(u) {
+    d_u <- dat %>% filter(Usage == u)
+
+    realm_geom <- purrr::map(realm_levels, ~ {
+      d_r <- d_u %>% filter(Ecoregion == .x)
+      if (nrow(d_r) == 0) NULL else contours_to_sf(d_r)
+    })
+    names(realm_geom) <- realm_levels
+    realm_geom <- purrr::compact(realm_geom)
+
+    if (length(realm_geom) < length(realm_levels)) {
+      warning(u, ": no contour for ",
+              paste(setdiff(realm_levels, names(realm_geom)), collapse = ", "),
+              "; core computed on the remaining realms", call. = FALSE)
+    }
+
+    core      <- polygons_only(Reduce(sf::st_intersection, realm_geom))
+    union_all <- polygons_only(Reduce(sf::st_union, realm_geom))
+    non_core  <- purrr::map(realm_geom, ~ polygons_only(sf::st_difference(.x, core)))
+
+    area_core  <- as.numeric(sf::st_area(core))
+    area_union <- as.numeric(sf::st_area(union_all))
+
+    realm_tbl <- tibble(
+      Usage         = u,
+      Realm         = names(realm_geom),
+      area_realm    = purrr::map_dbl(realm_geom, ~ as.numeric(sf::st_area(.x))),
+      area_non_core = purrr::map_dbl(non_core, ~ as.numeric(sf::st_area(.x)))
+    ) %>%
+      left_join(distinct(d_u, Realm = Ecoregion, n_used), by = "Realm") %>%
+      mutate(pct_realm_in_core = 100 * area_core / area_realm)
+
+    list(
+      use = tibble(
+        Usage      = u,
+        n_realms   = length(realm_geom),
+        area_core  = area_core,
+        area_union = area_union,
+        pct_core   = 100 * area_core / area_union
+      ),
+      realm    = realm_tbl,
+      core     = sfc_to_polygon_df(core) %>% mutate(Usage = u),
+      non_core = purrr::imap_dfr(non_core, ~ sfc_to_polygon_df(.x) %>% mutate(Realm = .y)) %>%
+        mutate(Usage = u)
+    )
+  })
+
+  purrr::map(c(use = "use", realm = "realm", core = "core", non_core = "non_core"),
+             ~ bind_rows(purrr::map(per_use, .x)))
+}
+
+plot_morphospace_core <- function(core_obj, usage_name, palette, lims, style) {
+  non_core <- core_obj$non_core %>%
+    filter(Usage == usage_name) %>%
+    mutate(Realm = factor(Realm, levels = names(palette)))
+  core <- core_obj$core %>% filter(Usage == usage_name)
+
+  ggplot() +
+    geom_polygon(
+      data = non_core,
+      aes(x = x, y = y, group = interaction(Realm, poly), subgroup = ring,
+          fill = Realm, colour = Realm),
+      alpha = style$non_core_alpha,
+      linewidth = style$non_core_linewidth
+    ) +
+    geom_polygon(
+      data = core,
+      aes(x = x, y = y, group = poly, subgroup = ring),
+      fill = style$core_fill,
+      colour = style$core_col,
+      linewidth = style$core_linewidth
+    ) +
+    scale_fill_manual(values = palette, drop = FALSE) +
+    scale_colour_manual(values = scales::alpha(palette, style$non_core_line_alpha), drop = FALSE) +
+    coord_equal(xlim = lims$xlim, ylim = lims$ylim, expand = FALSE, clip = "off")
+}
+
+core_axis_intervals <- function(core_df, axis_names = c(x = "PC1", y = "PC2")) {
+  # Projection of each core piece on each axis, overlapping intervals merged
+  merge_intervals <- function(lo, hi) {
+    o   <- order(lo)
+    lo  <- lo[o]
+    hi  <- hi[o]
+    grp <- cumsum(c(TRUE, lo[-1] > cummax(hi)[-length(hi)]))
+    tibble(xmin = as.numeric(tapply(lo, grp, min)), xmax = as.numeric(tapply(hi, grp, max)))
+  }
+
+  core_df %>%
+    pivot_longer(c(x, y), names_to = "coord", values_to = "value") %>%
+    mutate(axis = unname(axis_names[coord])) %>%
+    group_by(use = Usage, axis, poly) %>%
+    summarise(lo = min(value), hi = max(value), .groups = "drop") %>%
+    group_by(use, axis) %>%
+    reframe(merge_intervals(lo, hi))
+}
+
+measure_fixed_extent <- function(plot, width_mm, height_mm = width_mm) {
+  grDevices::pdf(NULL, width = width_mm / 25.4, height = height_mm / 25.4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+
+  # "null" units (free panels) convert to 0: only fixed sizes are summed
+  gt <- patchwork::patchworkGrob(plot)
+  list(
+    width_mm  = sum(grid::convertWidth(gt$widths, "mm", valueOnly = TRUE)),
+    height_mm = sum(grid::convertHeight(gt$heights, "mm", valueOnly = TRUE))
+  )
 }
 
 # --- Figures: uniqueness ------------------------------------------------------
@@ -2672,9 +2830,9 @@ build_family_usage_table <- function(species_master, species_realm_long, realm_o
     select(Usage, Family, n_group, pct_total, any_of(realm_order))
 }
 
-# --- Family map ---------------------------------------------------------------
+# --- Families per realm -------------------------------------------------------
 
-top_families_by_realm <- function(df, top_n = 10) {
+top_families_by_realm <- function(df, min_pct = 5) {
   df %>%
     filter(!is.na(Family), Family != "") %>%
     distinct(Species, Realm, Order, Family) %>%
@@ -2691,11 +2849,7 @@ top_families_by_realm <- function(df, top_n = 10) {
       pct_sp = 100 * n_sp / n_sp_realm,
       rank   = min_rank(desc(n_sp))
     ) %>%
-    filter(rank <= top_n) %>%
-    mutate(rank_label = if_else(
-      duplicated(rank) | duplicated(rank, fromLast = TRUE),
-      paste0(rank, "="), as.character(rank)
-    )) %>%
+    filter(pct_sp > min_pct) %>%
     arrange(rank, Family, .by_group = TRUE) %>%
     ungroup()
 }
@@ -2762,58 +2916,45 @@ silhouette_grob <- function(img, flip = FALSE, col = "grey15", just = "centre") 
   grid::grobTree(grid::gTree(children = grid::gList(pic), vp = fit_vp))
 }
 
-plot_realm_families <- function(df_r, realm_name, palette, sil_grobs, pct_max,
-                                bar_max = 0.24) {
-  fill_r    <- palette[[realm_name]]
-  lum_r     <- sum(grDevices::col2rgb(fill_r) * c(0.299, 0.587, 0.114)) / 255
-  strip_txt <- if (lum_r > 0.6) "grey10" else "white"
-  n_rows    <- ceiling(nrow(df_r) / 2)
-  x_txt     <- 0.43
+plot_realm_family_bars <- function(df_r, fill_col, sil_grobs, x_max, n_rows, panel_w_mm,
+                                   pos, text_pt, small_pt) {
+  # x in mm from the left edge of the panel, y in rows (row i at y = -i),
+  # so that every panel shares the same bar scale and row height.
+  bar_mm <- panel_w_mm - pos$bar_x - pos$value_w
 
   df_r <- df_r %>%
+    arrange(rank, Family) %>%
     mutate(
-      Realm   = realm_name,
-      idx     = row_number(),
-      col     = if_else(idx <= n_rows, 0, 1),
-      y       = -(idx - col * n_rows),
-      bar_end = col + x_txt + bar_max * pct_sp / pct_max,
+      y       = -row_number(),
+      bar_end = pos$bar_x + bar_mm * pct_sp / x_max,
       val_lab = sprintf("%.1f%% (%d sp.)", pct_sp, n_sp)
     )
 
-  p <- ggplot(df_r) +
-    geom_rect(aes(xmin = col + x_txt, xmax = bar_end, ymin = y - 0.33, ymax = y - 0.19),
-              fill = fill_r) +
-    geom_point(aes(x = col + 0.055, y = y), shape = 21, size = 6.4,
-               fill = fill_r, colour = fill_r) +
-    geom_text(aes(x = col + 0.055, y = y, label = rank_label),
-              size = 2.4, fontface = "bold", colour = strip_txt) +
-    geom_text(aes(x = col + x_txt, y = y + 0.2, label = Family),
-              hjust = 0, size = 3.1, fontface = "bold", colour = "grey10") +
-    geom_text(aes(x = col + x_txt, y = y - 0.02, label = Order),
-              hjust = 0, size = 2.4, colour = "grey45") +
-    geom_text(aes(x = bar_end + 0.02, y = y - 0.26, label = val_lab),
-              hjust = 0, size = 2.3, colour = "grey25")
-
-  for (i in seq_len(nrow(df_r))) {
-    p <- p + annotation_custom(
+  sil_layers <- purrr::map(seq_len(nrow(df_r)), function(i) {
+    annotation_custom(
       sil_grobs[[df_r$Family[i]]],
-      xmin = df_r$col[i] + 0.115, xmax = df_r$col[i] + 0.395,
-      ymin = df_r$y[i] - 0.36,    ymax = df_r$y[i] + 0.36
+      xmin = 0,                        xmax = pos$sil_w,
+      ymin = df_r$y[i] - pos$sil_h / 2, ymax = df_r$y[i] + pos$sil_h / 2
     )
-  }
+  })
 
-  p +
-    facet_wrap(~ Realm) +
-    scale_x_continuous(limits = c(0, 2), expand = expansion(add = c(0.01, 0))) +
-    scale_y_continuous(limits = c(-n_rows - 0.5, -0.5), expand = expansion(0)) +
-    theme_void(base_size = 11, base_family = "sans") +
-    theme(
-      strip.background = element_rect(fill = fill_r, color = NA),
-      strip.text       = element_text(color = strip_txt, face = "bold", size = 11.5,
-                                      margin = margin(3, 0, 3, 0)),
-      plot.background  = element_rect(fill = "white", color = "grey85", linewidth = 0.3),
-      plot.margin      = margin(0, 6, 4, 4)
-    )
+  ggplot(df_r) +
+    annotate("segment", x = pos$bar_x, xend = pos$bar_x,
+             y = -1 + pos$bar_h, yend = -nrow(df_r) - pos$bar_h,
+             colour = "grey60", linewidth = 0.25) +
+    geom_rect(aes(xmin = pos$bar_x, xmax = bar_end,
+                  ymin = y - pos$bar_h / 2, ymax = y + pos$bar_h / 2),
+              fill = fill_col) +
+    geom_text(aes(x = bar_end + pos$value_gap, y = y, label = val_lab),
+              hjust = 0, size = small_pt / .pt, colour = "grey25") +
+    geom_text(aes(x = pos$label_x, y = y + pos$family_dy, label = Family),
+              hjust = 0, size = text_pt / .pt, fontface = "bold", colour = "grey10") +
+    geom_text(aes(x = pos$label_x, y = y + pos$order_dy, label = Order),
+              hjust = 0, size = small_pt / .pt, colour = "grey45") +
+    sil_layers +
+    coord_cartesian(xlim = c(0, panel_w_mm), ylim = c(-n_rows - 0.5, -0.5),
+                    expand = FALSE, clip = "off") +
+    theme_void()
 }
 
 # --- Radar --------------------------------------------------------------------

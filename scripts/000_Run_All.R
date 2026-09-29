@@ -9,7 +9,7 @@ pipeline <- c(
   "scripts/02a_PCA_Distribution.R",
   "scripts/02b_Funspace_Realm_Use.R",
   "scripts/02c_PCA_Trait_Loadings.R",
-  "scripts/02d_Fig_Morphospace_Use_Realm.R",
+  "scripts/02d_Fig_Morphospace_Core_Realm.R",
   "scripts/03a_Unique_FRic_Realm_Use.R",
   "scripts/03b_Map_FRic_Realm_Use.R",
   "scripts/03d_Unique_Species_Phylo_Realm.R",

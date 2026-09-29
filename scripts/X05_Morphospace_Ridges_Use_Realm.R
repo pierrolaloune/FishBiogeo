@@ -1,4 +1,4 @@
-# --- 02d_Fig_Morphospace_Use_Realm ---------------------------------------------
+# --- X05_Morphospace_Ridges_Use_Realm -----------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -77,6 +77,12 @@ fig_annotation <- plot_annotation(
   theme = theme(plot.margin = margin(MARGIN_MM, MARGIN_MM, MARGIN_MM, MARGIN_MM, unit = "mm"))
 )
 
+# --- Core ---------------------------------------------------------------------
+
+# Projection on PC1 and PC2 of the morphospace core shared by all realms (as in 02d)
+core_obj   <- compute_morphospace_core(contours_all, "PC1PC2", use_order, names(eco_palette))
+core_bands <- core_axis_intervals(core_obj$core)
+
 # --- Figure -------------------------------------------------------------------
 
 ## --- (a) PC score distribution -----------------------------------------------
@@ -85,7 +91,8 @@ p_ridges <- make_ridges(
   scores_long$df_long    %>% filter(axis %in% axes_PC12),
   scores_long$world_long %>% filter(axis %in% axes_PC12),
   axes_PC12, eco_order, use_order, eco_palette,
-  base_size = TEXT_PT, ridge_linewidth = 0.25, world_linewidth = 0.4
+  base_size = TEXT_PT, ridge_linewidth = 0.25, world_linewidth = 0.4,
+  core_bands = core_bands
 ) +
   labs(title = "b  PCA distribution for each use per realm") +
   theme_fig +
@@ -139,12 +146,12 @@ fig <- p_morpho / p_ridges +
 
 # --- Save ---------------------------------------------------------------------
 
-out_dir <- "figures/02d_Fig_Morphospace_Use_Realm"
+out_dir <- "figures/X05_Morphospace_Ridges_Use_Realm"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-ggsave(file.path(out_dir, "Fig_Morphospace_Use_Realm.pdf"), fig,
+ggsave(file.path(out_dir, "Morphospace_Ridges_Use_Realm.pdf"), fig,
        width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", bg = "white")
-ggsave(file.path(out_dir, "Fig_Morphospace_Use_Realm.png"), fig,
+ggsave(file.path(out_dir, "Morphospace_Ridges_Use_Realm.png"), fig,
        width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", dpi = 300, bg = "white")
 
 # --- Session ------------------------------------------------------------------

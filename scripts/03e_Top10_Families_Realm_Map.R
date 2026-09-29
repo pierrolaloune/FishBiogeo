@@ -14,20 +14,45 @@ phylopic_manifest  <- read.csv("dataPrepared/phylopic_manifest.csv", stringsAsFa
 ## --- (a) Parameters ----------------------------------------------------------
 
 realm_order <- c("Neotropic", "Afrotropic", "Indo-Malay", "Australasia", "Nearctic", "Palearctic")
-top_n       <- 10
+min_pct     <- 5     # families kept: > 5% of the used species of the realm
 n_null      <- 999
 seed_null   <- 123
 
-crs_robin   <- "+proj=robin +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
-realms_file <- "dataPrepared/realms_dissolved.rds"
 sil_cache   <- "dataPrepared/phylopic_silhouettes.rds"
 
-fig_w   <- 16
-strip_h <- 0.25
-row_h   <- 0.46
-gap_v   <- 0.3
-gap_h   <- 0.35
-mar     <- 0.15
+FIG_WIDTH_MM <- 183
+MARGIN_MM    <- 2
+SPACING_MM   <- 4
+ROW_MM       <- 6.5   # height of one family row
+N_COL        <- 2
+
+TITLE_PT <- 8
+TEXT_PT  <- 6
+TICK_PT  <- 5
+
+# Positions within a panel: x in mm, y in rows
+BAR_POS <- list(
+  sil_w     = 10,
+  sil_h     = 0.8,
+  label_x   = 12.5,
+  family_dy = 0.17,
+  order_dy  = -0.2,
+  bar_x     = 33,
+  bar_h     = 0.4,
+  value_gap = 1,
+  value_w   = 16
+)
+
+theme_fig <- theme(
+  plot.title          = element_text(size = TITLE_PT, face = "bold", margin = margin(b = 0.5, unit = "mm")),
+  plot.subtitle       = element_text(size = TEXT_PT, colour = "grey20", margin = margin(b = 1.5, unit = "mm")),
+  plot.title.position = "plot",
+  plot.margin         = margin(t = 0, r = SPACING_MM, b = SPACING_MM, l = 0, unit = "mm")
+)
+
+fig_annotation <- plot_annotation(
+  theme = theme(plot.margin = margin(MARGIN_MM, MARGIN_MM, MARGIN_MM, MARGIN_MM, unit = "mm"))
+)
 
 ## --- (b) Filter --------------------------------------------------------------
 
@@ -59,7 +84,7 @@ species_realm_used <- species_realm_all %>%
 
 # --- Top families per realm ---------------------------------------------------
 
-top_families <- top_families_by_realm(species_realm_used, top_n = top_n) %>%
+top_families <- top_families_by_realm(species_realm_used, min_pct = min_pct) %>%
   left_join(phylopic_manifest %>% select(Family, level, taxon_used), by = "Family") %>%
   mutate(Realm = factor(Realm, levels = realm_order)) %>%
   arrange(Realm, rank, Family)
@@ -141,7 +166,7 @@ sil_img <- fetch_phylopic_cache(phylopic_manifest, sil_cache)
 
 sil_grobs <- purrr::map2(
   phylopic_manifest$uuid, phylopic_manifest$flip,
-  ~ silhouette_grob(sil_img[[.x]], flip = .y)
+  ~ silhouette_grob(sil_img[[.x]], flip = .y, col = "grey30")
 ) %>%
   setNames(phylopic_manifest$Family)
 
@@ -150,115 +175,56 @@ phylopic_credits <- phylopic_manifest %>%
   mutate(url = paste0("https://www.phylopic.org/images/", uuid)) %>%
   select(Family, level, taxon_used, attribution, license, url)
 
-## --- (b) Map -----------------------------------------------------------------
+## --- (b) Panels --------------------------------------------------------------
 
-realm_sf <- readRDS(realms_file) %>%
-  mutate(Realm = factor(Realm, levels = names(eco_palette))) %>%
-  st_transform(crs_robin)
-
-land_sf <- ne_countries(scale = "medium", returnclass = "sf") %>%
-  filter(continent != "Antarctica") %>%
-  st_transform(crs_robin)
-
-coast_sf <- ne_coastline(scale = "medium", returnclass = "sf") %>%
-  st_transform(crs_robin)
-
-ext <- st_sfc(
-  st_point(c(-180, 0)), st_point(c(180, 0)),
-  st_point(c(0, -58)), st_point(c(0, 84)),
-  crs = 4326
-) %>% st_transform(crs_robin) %>% st_coordinates()
-
-x_lim <- range(ext[1:2, "X"])
-y_lim <- range(ext[3:4, "Y"])
-
-p_map <- ggplot() +
-  geom_sf(data = land_sf, fill = "grey90", color = NA) +
-  geom_sf(data = realm_sf, aes(fill = Realm), color = NA) +
-  geom_sf(data = coast_sf, color = "black", linewidth = 0.25) +
-  scale_fill_manual(values = eco_palette, guide = "none") +
-  coord_sf(crs = crs_robin, xlim = x_lim, ylim = y_lim, expand = FALSE, datum = NA) +
-  theme_void() +
-  theme(plot.margin = margin(0, 0, 0, 0))
-
-## --- (c) Realm panels --------------------------------------------------------
-
-pct_max <- max(top_families$pct_sp)
-
-realm_panels <- purrr::map(
-  setNames(realm_order, realm_order),
-  ~ plot_realm_families(
-    top_families %>% filter(Realm == .x),
-    .x, eco_palette, sil_grobs, pct_max
-  )
-)
-
-## --- (d) Layout --------------------------------------------------------------
-
-map_w  <- fig_w
-map_h  <- map_w * diff(y_lim) / diff(x_lim)
-pan_w  <- (fig_w - 2 * mar - 2 * gap_h) / 3
-pan_x0 <- mar + (0:2) * (pan_w + gap_h)
-
-layout_df <- tibble::tibble(
-  Realm = c("Nearctic", "Palearctic", "Indo-Malay", "Neotropic", "Afrotropic", "Australasia"),
-  x0    = rep(pan_x0, 2),
-  row   = c(rep("top", 3), rep("bottom", 3)),
-  lon   = c(-100, 70, 100, -58, 22, 135),
-  lat   = c(  45, 52,  20, -10,  2, -25)
-) %>%
-  left_join(count(top_families, Realm, name = "n_fam") %>% mutate(Realm = as.character(Realm)),
-            by = "Realm") %>%
-  mutate(pan_h = strip_h + ceiling(n_fam / 2) * row_h + 0.06)
-
-band_top <- max(layout_df$pan_h[layout_df$row == "top"])
-band_bot <- max(layout_df$pan_h[layout_df$row == "bottom"])
-fig_h    <- 2 * mar + band_bot + 2 * gap_v + map_h + band_top
-map_y0   <- mar + band_bot + gap_v
-
-layout_df <- layout_df %>%
-  mutate(y0 = if_else(row == "top", map_y0 + map_h + gap_v, map_y0 - gap_v - pan_h))
-
-anchor_xy <- st_as_sf(layout_df, coords = c("lon", "lat"), crs = 4326) %>%
-  st_transform(crs_robin) %>%
-  st_coordinates()
-
-layout_df <- layout_df %>%
-  mutate(
-    ax = (anchor_xy[, "X"] - x_lim[1]) / diff(x_lim) * map_w,
-    ay = map_y0 + (anchor_xy[, "Y"] - y_lim[1]) / diff(y_lim) * map_h,
-    px = x0 + pan_w / 2,
-    py = if_else(row == "top", y0, y0 + pan_h)
+# Panels filled row by row; all panels of a grid row share its number of family rows
+panel_df <- tibble(Realm = realm_order, tag = letters[seq_along(realm_order)]) %>%
+  left_join(
+    top_families %>%
+      group_by(Realm = as.character(Realm)) %>%
+      summarise(n_fam = dplyr::n(), n_sp_realm = dplyr::first(n_sp_realm), .groups = "drop"),
+    by = "Realm"
   ) %>%
-  mutate(across(c(x0, ax, px), ~ .x / fig_w), across(c(y0, ay, py, pan_h), ~ .x / fig_h))
+  mutate(grid_row = ceiling(row_number() / N_COL)) %>%
+  group_by(grid_row) %>%
+  mutate(n_rows = max(n_fam)) %>%
+  ungroup()
 
-## --- (e) Composite -----------------------------------------------------------
+row_heights <- distinct(panel_df, grid_row, n_rows)$n_rows
+x_max       <- max(top_families$pct_sp)
 
-p_comp <- ggdraw(xlim = c(0, 1), ylim = c(0, 1)) +
-  draw_plot(p_map, x = 0, y = map_y0 / fig_h, width = map_w / fig_w, height = map_h / fig_h) +
-  geom_segment(
-    data = layout_df, aes(x = px, y = py, xend = ax, yend = ay),
-    color = "grey25", linewidth = 0.4
-  ) +
-  geom_point(
-    data = layout_df, aes(x = ax, y = ay),
-    shape = 21, size = 2.2, fill = "white", color = "grey15", stroke = 0.7
-  )
+build_fig <- function(panel_w_mm) {
+  panels <- purrr::map(seq_len(nrow(panel_df)), function(i) {
+    r <- panel_df$Realm[i]
 
-for (i in seq_len(nrow(layout_df))) {
-  p_comp <- p_comp +
-    draw_plot(
-      realm_panels[[layout_df$Realm[i]]],
-      x = layout_df$x0[i], y = layout_df$y0[i],
-      width = pan_w / fig_w, height = layout_df$pan_h[i]
-    )
+    plot_realm_family_bars(
+      top_families %>% filter(Realm == r), eco_palette[[r]], sil_grobs,
+      x_max, panel_df$n_rows[i], panel_w_mm, BAR_POS, TEXT_PT, TICK_PT
+    ) +
+      labs(
+        title    = paste0(panel_df$tag[i], "  ", r),
+        subtitle = sprintf("n = %d used species", panel_df$n_sp_realm[i])
+      ) +
+      theme_fig
+  })
+
+  wrap_plots(panels, ncol = N_COL) +
+    plot_layout(heights = unit(row_heights * ROW_MM, "mm")) +
+    fig_annotation
 }
 
-p_comp <- p_comp + theme(plot.background = element_rect(fill = "white", color = NA))
+## --- (c) Layout --------------------------------------------------------------
+
+# First pass: fixed extent (titles, margins) to get the panel width in mm
+panel_w_mm <- (FIG_WIDTH_MM - measure_fixed_extent(build_fig(100), FIG_WIDTH_MM)$width_mm) / N_COL
+
+fig <- build_fig(panel_w_mm)
+
+FIG_HEIGHT_MM <- measure_fixed_extent(fig, FIG_WIDTH_MM)$height_mm
 
 # --- Save ---------------------------------------------------------------------
 
-write.csv(top_families, "output/top10_families_by_realm.csv", row.names = FALSE)
+write.csv(top_families, "output/top_families_by_realm.csv", row.names = FALSE)
 write.csv(phylopic_credits, "output/phylopic_credits.csv", row.names = FALSE)
 
 readr::write_csv(endemic_families_table,
@@ -268,10 +234,11 @@ saveRDS(endemic_families_table, "output/Supplementary_Table_Endemic_Families_byR
 out_dir <- "figures/03e_Top10_Families_Realm_Map"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-ggsave(file.path(out_dir, "Families_top10_map.png"), p_comp, width = fig_w, height = fig_h, dpi = 300, bg = "white")
-ggsave(file.path(out_dir, "Families_top10_map.pdf"), p_comp, width = fig_w, height = fig_h, bg = "white")
+ggsave(file.path(out_dir, "Families_by_realm.pdf"), fig,
+       width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", bg = "white")
+ggsave(file.path(out_dir, "Families_by_realm.png"), fig,
+       width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", dpi = 300, bg = "white")
 
 # --- Session ------------------------------------------------------------------
 
 sessionInfo()
-
