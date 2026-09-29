@@ -21,7 +21,7 @@ FishBiogeo/
 │   ├── 02d_Fig_Morphospace_Use_Realm.R         # Combined morphospace figure (02a + 02b)
 │   ├── 03a_Unique_FRic_Realm_Use.R             # Functional richness unique to each realm
 │   ├── 03b_Map_FRic_Realm_Use.R                # Map of unique functional richness
-│   ├── 03d_Unique_Species_Phylo_Realm.R        # Species and family endemism, phylogeny
+│   ├── 03d_Unique_Species_Phylo_Realm.R        # Species and family endemism, main families per use
 │   ├── 03e_Top10_Families_Realm_Map.R          # Ten main families of used species per realm
 │   ├── 04a_Overlap_Realm.R                     # Functional overlap between realms [LONG]
 │   ├── 04b_Radar_Overlap_Realm.R               # Mean shared functional space per realm
@@ -155,6 +155,7 @@ Tables and R objects are written to `output/`, figures to `figures/<script name>
 | Functional richness unique to each realm | `output/realm_usage_uniqueness.csv` | 03a |
 | Unique functional richness against the global pool | `output/realm_usage_fric_ses.csv` | 03b |
 | Species and family endemism | `output/species_endemism_summary.csv`, `output/family_endemism.csv` | 03d |
+| Main families per use | `output/top10_families_by_use.csv` | 03d |
 | Main and endemic families per realm | `output/top10_families_by_realm.csv`, `output/Supplementary_Table_Endemic_Families_byRealm.csv` | 03e |
 | Functional overlap between realms | `output/overlap_ecoregion_ses_pvalues.csv` | 04a |
 | Species per use and realm, filtering steps | `output/Table_S03_*.csv` | S03 |

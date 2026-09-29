@@ -2541,7 +2541,8 @@ build_tree_gg <- function(use_data, realm_order, palette, min_n = 5, grp_col = "
 }
 
 build_bar_gg <- function(df, species_realm_long, realm_order, palette,
-                         grp = "Family", top_n = 10) {
+                         grp = "Family", top_n = 10, sil_grobs = NULL,
+                         sil_gap = 0.13, sil_w = 0.2, sil_h = 0.7) {
   df <- df %>% filter(!is.na(.data[[grp]]), .data[[grp]] != "")
   total <- nrow(df)
 
@@ -2587,8 +2588,28 @@ build_bar_gg <- function(df, species_realm_long, realm_order, palette,
     filter(pct_of_group >= 10) %>%
     mutate(lab_txt = paste0(round(pct_of_group), "%"))
 
+  x_max   <- max(group_totals$pct_total)
+  x_upper <- if (is.null(sil_grobs)) 0.14 else sil_gap + sil_w + 0.02
+
+  sil_layers <- NULL
+  if (!is.null(sil_grobs)) {
+    sil_df <- group_totals %>%
+      mutate(sil_key = as.character(.data[[grp]]), y = as.integer(grp_lab)) %>%
+      filter(sil_key %in% names(sil_grobs))
+
+    sil_layers <- purrr::map(seq_len(nrow(sil_df)), function(i) {
+      annotation_custom(
+        sil_grobs[[sil_df$sil_key[i]]],
+        xmin = sil_df$pct_total[i] + sil_gap * x_max,
+        xmax = sil_df$pct_total[i] + (sil_gap + sil_w) * x_max,
+        ymin = sil_df$y[i] - sil_h / 2,
+        ymax = sil_df$y[i] + sil_h / 2
+      )
+    })
+  }
+
   ggplot(seg_df, aes(x = pct_of_total, y = grp_lab, fill = Realm)) +
-    geom_col(width = 0.6, color = "white", linewidth = 0.3) +
+    geom_col(width = 0.6, color = "white", linewidth = 0.3, show.legend = TRUE) +
     ggrepel::geom_text_repel(
       data = lab_df,
       aes(x = x_mid, y = grp_lab, label = lab_txt),
@@ -2603,8 +2624,9 @@ build_bar_gg <- function(df, species_realm_long, realm_order, palette,
       aes(x = pct_total, y = grp_lab, label = paste0(round(pct_total, 1), "%")),
       inherit.aes = FALSE, hjust = -0.15, size = 3.5, fontface = "bold"
     ) +
+    sil_layers +
     scale_fill_manual(values = palette, drop = FALSE, guide = "none") +
-    scale_x_continuous(expand = expansion(mult = c(0.01, 0.14))) +
+    scale_x_continuous(expand = expansion(mult = c(0.01, x_upper))) +
     labs(x = "% of species", y = NULL) +
     theme_minimal(base_size = 13) +
     theme(
@@ -2724,7 +2746,7 @@ fetch_phylopic_cache <- function(manifest, cache_file) {
   cache[unique(manifest$uuid)]
 }
 
-silhouette_grob <- function(img, flip = FALSE, col = "grey15") {
+silhouette_grob <- function(img, flip = FALSE, col = "grey15", just = "centre") {
   if (flip) img <- rphylopic::flip_phylopic(img, horizontal = TRUE)
   img <- rphylopic::recolor_phylopic(img, fill = col)
   asp <- abs(diff(img@summary@xscale)) / abs(diff(img@summary@yscale))
@@ -2733,7 +2755,8 @@ silhouette_grob <- function(img, flip = FALSE, col = "grey15") {
                                 expansion = 0, distort = TRUE)
   fit_vp <- grid::vpStack(
     grid::viewport(layout = grid::grid.layout(1, 1, widths = grid::unit(asp, "null"),
-                                              heights = grid::unit(1, "null"), respect = TRUE)),
+                                              heights = grid::unit(1, "null"), respect = TRUE,
+                                              just = just)),
     grid::viewport(layout.pos.row = 1, layout.pos.col = 1)
   )
   grid::grobTree(grid::gTree(children = grid::gList(pic), vp = fit_vp))

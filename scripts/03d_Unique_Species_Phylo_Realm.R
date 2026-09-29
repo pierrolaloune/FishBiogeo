@@ -8,8 +8,8 @@ source("scripts/000_Function.R")
 # --- Data ---------------------------------------------------------------------
 
 GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
-FishMorph_Phylo    <- readRDS("dataPrepared/FishMORPH_Phylogeny.rds")
 FishMorph_Traits   <- readRDS("dataPrepared/FishMORPH_Traits.rds")
+phylopic_manifest  <- read.csv("dataPrepared/phylopic_manifest.csv", stringsAsFactors = FALSE)
 
 ## --- (a) Parameters ----------------------------------------------------------
 
@@ -23,15 +23,12 @@ eco_palette <- eco_palette[realm_order]
 category_order         <- c("endemic", "near-endemic", "restricted", "widespread", "cosmopolitan")
 species_category_order <- c("endemic", "restricted", "widespread", "cosmopolitan")
 
-category_palette <- c(
-  "endemic"      = "#7B2D26",
-  "near-endemic" = "#C1502E",
-  "restricted"   = "#D9A441",
-  "widespread"   = "#4C8577",
-  "cosmopolitan" = "#2B5876"
-)
+fig_uses  <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+top_n     <- 10
+sil_cache <- "dataPrepared/phylopic_silhouettes.rds"
 
-min_order_n <- 5
+fig_w <- 16
+fig_h <- 12
 
 ## --- (b) Filter --------------------------------------------------------------
 
@@ -49,10 +46,6 @@ species_realm_long <- GloBasinFish_filtered %>%
   distinct(Species, Ecoregion) %>%
   filter(Ecoregion %in% realm_order) %>%
   rename(Realm = Ecoregion)
-
-species_realm_dot <- species_realm_long %>%
-  mutate(Species_dot = str_replace_all(Species, "[[:space:]]+", ".")) %>%
-  distinct(Species_dot, Realm)
 
 ## --- (d) Primary realm per species -------------------------------------------
 
@@ -179,74 +172,73 @@ family_endemism %>%
   select(Usage, Family, Order, n_species, dominant_realm) %>%
   print(n = 50)
 
-# --- Figure -------------------------------------------------------------------
+# --- Top families per use -----------------------------------------------------
 
-## --- (a) Endemism summary ----------------------------------------------------
+top_families_use <- purrr::map2_dfr(
+  usage_col_map[fig_uses], fig_uses,
+  ~ build_family_usage_table(species_master, species_realm_long, realm_order, .x, .y, top_n = top_n)
+)
 
-endemism_bar_df <- species_endemism_summary %>%
-  mutate(
-    Usage    = factor(Usage, levels = rev(use_labels)),
-    category = factor(category, levels = category_order)
-  ) %>%
-  group_by(Usage) %>%
-  arrange(desc(category), .by_group = TRUE) %>%
-  mutate(
-    x_end = cumsum(pct_of_pool),
-    x_mid = x_end - pct_of_pool / 2
-  ) %>%
-  ungroup()
-
-lab_df <- endemism_bar_df %>% filter(pct_of_pool >= 5)
-
-endemism_summary_gg <- ggplot(endemism_bar_df, aes(x = pct_of_pool, y = Usage, fill = category)) +
-  geom_col(width = 0.65, colour = "white", linewidth = 0.3) +
-  geom_text(
-    data = lab_df,
-    aes(x = x_mid, label = paste0(round(pct_of_pool), "%")),
-    colour = "white", fontface = "bold", size = 3.2
-  ) +
-  scale_fill_manual(values = category_palette, labels = str_to_sentence,
-                    guide = guide_legend(title = NULL, nrow = 1)) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.01))) +
-  labs(x = "% of species pool", y = NULL) +
-  theme_minimal(base_size = 13) +
-  theme(
-    panel.grid.minor   = element_blank(),
-    panel.grid.major.y = element_blank(),
-    axis.text.y        = element_text(face = "bold"),
-    legend.position    = "bottom"
-  )
-
-print(endemism_summary_gg)
-
-## --- (b) Phylogeny and families per use --------------------------------------
-
-use_trees_data <- purrr::map(usage_col_map, build_use_tree_data,
-                             species_master = species_master,
-                             species_realm_dot = species_realm_dot,
-                             phylo = FishMorph_Phylo,
-                             realm_order = realm_order)
-names(use_trees_data) <- use_labels
-
-tree_plots <- list()
-bar_plots  <- list()
-
-for (usage_label in use_labels) {
-  use_data <- use_trees_data[[usage_label]]
-  if (is.null(use_data)) next
-
-  tree_plots[[usage_label]] <- build_tree_gg(use_data, realm_order, eco_palette,
-                                             min_n = min_order_n, grp_col = "Order")
-
-  bar_plots[[usage_label]] <- build_bar_gg(
-    species_master %>% filter(.data[[usage_col_map[[usage_label]]]] == 1),
-    species_realm_long, realm_order, eco_palette,
-    grp = "Family"
-  )
+missing_fam <- setdiff(top_families_use$Family, phylopic_manifest$Family)
+if (length(missing_fam) > 0L) {
+  stop("Add these families to dataPrepared/phylopic_manifest.csv: ",
+       paste(missing_fam, collapse = ", "))
 }
 
-print(tree_plots[["Fisheries"]])
-print(bar_plots[["Fisheries"]])
+# --- Figure -------------------------------------------------------------------
+
+## --- (a) Silhouettes ---------------------------------------------------------
+
+sil_img <- fetch_phylopic_cache(phylopic_manifest, sil_cache)
+
+sil_grobs <- purrr::map2(
+  phylopic_manifest$uuid, phylopic_manifest$flip,
+  ~ silhouette_grob(sil_img[[.x]], flip = .y, col = "black", just = "left")
+) %>%
+  setNames(phylopic_manifest$Family)
+
+phylopic_credits <- phylopic_manifest %>%
+  filter(Family %in% top_families_use$Family) %>%
+  mutate(url = paste0("https://www.phylopic.org/images/", uuid)) %>%
+  select(Family, level, taxon_used, attribution, license, url)
+
+## --- (b) Families per use ----------------------------------------------------
+
+bar_plots <- purrr::map2(
+  setNames(fig_uses, fig_uses), paste0(letters[seq_along(fig_uses)], ") ", fig_uses),
+  ~ build_bar_gg(
+    species_master %>% filter(.data[[usage_col_map[[.x]]]] == 1),
+    species_realm_long, realm_order, eco_palette,
+    grp = "Family", top_n = top_n, sil_grobs = sil_grobs
+  ) +
+    labs(title = .y) +
+    theme(
+      plot.title          = element_text(face = "bold", size = 18),
+      plot.title.position = "plot"
+    )
+)
+
+## --- (c) Legend --------------------------------------------------------------
+
+last_use <- fig_uses[length(fig_uses)]
+
+bar_plots[[last_use]] <- bar_plots[[last_use]] +
+  guides(fill = guide_legend(ncol = 2, byrow = TRUE)) +
+  theme(
+    legend.position        = "inside",
+    legend.position.inside = c(1, 0),
+    legend.justification   = c(1, 0),
+    legend.title           = element_blank(),
+    legend.text            = element_text(size = 9),
+    legend.key.size        = unit(3.5, "mm"),
+    legend.background      = element_rect(fill = "white", colour = NA)
+  )
+
+## --- (d) Composite -----------------------------------------------------------
+
+families_by_use_gg <- wrap_plots(bar_plots, ncol = 2)
+
+print(families_by_use_gg)
 
 # --- Save ---------------------------------------------------------------------
 
@@ -271,27 +263,16 @@ write.csv(species_endemism, "output/species_endemism.csv", row.names = FALSE)
 saveRDS(species_endemism_summary, "output/species_endemism_summary.rds")
 write.csv(species_endemism_summary, "output/species_endemism_summary.csv", row.names = FALSE)
 
+write.csv(top_families_use, "output/top10_families_by_use.csv", row.names = FALSE)
+write.csv(phylopic_credits, "output/phylopic_credits_families_by_use.csv", row.names = FALSE)
+
 out_dir <- "figures/03d_Unique_Species_Phylo_Realm"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-ggsave(file.path(out_dir, "Endemism_summary_bars.png"), endemism_summary_gg,
-       width = 9, height = 5, dpi = 300, bg = "white")
-ggsave(file.path(out_dir, "Endemism_summary_bars.pdf"), endemism_summary_gg,
-       width = 9, height = 5, bg = "white")
-
-for (usage_label in names(tree_plots)) {
-  u_id <- gsub("[^A-Za-z0-9]+", "_", usage_label)
-
-  ggsave(file.path(out_dir, paste0("Phylo_species_by_use_", u_id, ".png")),
-         tree_plots[[usage_label]], width = 10, height = 11, dpi = 300, bg = "white")
-  ggsave(file.path(out_dir, paste0("Phylo_species_by_use_", u_id, ".pdf")),
-         tree_plots[[usage_label]], width = 10, height = 11, bg = "white")
-
-  ggsave(file.path(out_dir, paste0("Barplot_Families_by_use_", u_id, ".png")),
-         bar_plots[[usage_label]], width = 9, height = 7, dpi = 300, bg = "white")
-  ggsave(file.path(out_dir, paste0("Barplot_Families_by_use_", u_id, ".pdf")),
-         bar_plots[[usage_label]], width = 9, height = 7, bg = "white")
-}
+ggsave(file.path(out_dir, "Families_by_use.png"), families_by_use_gg,
+       width = fig_w, height = fig_h, dpi = 300, bg = "white")
+ggsave(file.path(out_dir, "Families_by_use.pdf"), families_by_use_gg,
+       width = fig_w, height = fig_h, bg = "white")
 
 # --- Session ------------------------------------------------------------------
 
