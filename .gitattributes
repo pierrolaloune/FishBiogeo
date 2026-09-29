@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Data files are stored as they are
+*.csv -text
+*.txt -text

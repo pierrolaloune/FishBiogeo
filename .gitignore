@@ -1,0 +1,13 @@
+# R session
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# Recreated by scripts/00a_LoadData.R
+dataPrepared/GloBasinFish_clean.rds
+
+# Outputs are recreated by the pipeline, except the cached null models
+output/*
+!output/SES_FRed_B999.rds
+!output/overlap_ecoregion_ses_pvalues.rds
