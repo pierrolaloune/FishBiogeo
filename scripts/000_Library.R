@@ -25,7 +25,10 @@ required_packages <- c(
 
 # --- Installation -------------------------------------------------------------
 
-missing_packages <- setdiff(required_packages, rownames(installed.packages()))
+# Not installed, or installed but not loadable (e.g. a dependency is missing)
+missing_packages <- required_packages[
+  !vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)
+]
 
 if (length(missing_packages) > 0L) {
   message("Installing: ", paste(missing_packages, collapse = ", "))
