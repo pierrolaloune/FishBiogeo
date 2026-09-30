@@ -177,8 +177,8 @@ phylopic_credits <- phylopic_manifest %>%
 
 ## --- (b) Panels --------------------------------------------------------------
 
-# Panels filled row by row; all panels of a grid row share its number of family rows
-panel_df <- tibble(Realm = realm_order, tag = letters[seq_along(realm_order)]) %>%
+# Panels in alphabetical order, filled row by row; all panels of a grid row share its number of family rows
+panel_df <- tibble(Realm = sort(realm_order), tag = letters[seq_along(realm_order)]) %>%
   left_join(
     top_families %>%
       group_by(Realm = as.character(Realm)) %>%

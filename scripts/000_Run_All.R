@@ -16,10 +16,10 @@ pipeline <- c(
   "scripts/03d_Families_Realm.R",
   "scripts/04a_Overlap.R",
   "scripts/04b_Radar.R",
-  "scripts/S01_Funspace.R",
   "scripts/S02_FRic_Richness.R",
   "scripts/S03_Species_Table.R",
-  "scripts/S04_Family_Table.R"
+  "scripts/S04_Family_Table.R",
+  "scripts/S05_Core_PC34.R"
 )
 
 # --- Run ----------------------------------------------------------------------

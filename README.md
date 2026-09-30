@@ -25,10 +25,11 @@ FishBiogeo/
 │   ├── 03d_Families_Realm.R                    # Main families (> 5% of used species) per realm
 │   ├── 04a_Overlap.R                           # Functional overlap between realms [LONG]
 │   ├── 04b_Radar.R                             # Mean shared functional space per realm
-│   ├── S01_Funspace.R                          # Supp. figure: functional space per realm x use
+│   ├── S01_Funspace.R                          # Optional: functional space per realm x use (not in 000_Run_All.R)
 │   ├── S02_FRic_Richness.R                     # Supp. figure: FRic vs species richness
 │   ├── S03_Species_Table.R                     # Supp. tables: species per use x realm
 │   ├── S04_Family_Table.R                      # Supp. tables: families per realm x use
+│   ├── S05_Core_PC34.R                         # Supp. figure: morphospace core on PC3-PC4
 │   ├── X01_Phylo.R                             # Exploratory: main families on the phylogeny
 │   ├── X02_Cichlidae.R                         # Exploratory: Cichlidae in the Afrotropic
 │   ├── X03_Family_Restriction.R                # Exploratory: morphospace restriction of families
@@ -138,10 +139,11 @@ Each script loads its own packages, functions and data. It can be run alone once
 | 11 | `03d_Families_Realm.R` | 00a |
 | 12 | `04a_Overlap.R` | 00a |
 | 13 | `04b_Radar.R` | 04a |
-| 14 | `S01_Funspace.R` | 00a, 00b |
-| 15 | `S02_FRic_Richness.R` | 01 |
-| 16 | `S03_Species_Table.R` | nothing |
-| 17 | `S04_Family_Table.R` | 00a |
+| 14 | `S02_FRic_Richness.R` | 01 |
+| 15 | `S03_Species_Table.R` | nothing |
+| 16 | `S04_Family_Table.R` | 00a |
+| 17 | `S05_Core_PC34.R` | 00a, 02b |
+| | `S01_Funspace.R` (not in `000_Run_All.R`, slow) | 00a, 00b |
 | | `X01` to `X05` (not in `000_Run_All.R`) | 00a, plus 00b for X02, 02a and 02b for X05 |
 
 ## Step 6. Find the results
@@ -156,6 +158,7 @@ Tables and R objects are written to `output/`, figures to `figures/<script name>
 | Functional richness unique to each realm | `output/realm_usage_uniqueness.csv` | 03a |
 | Unique functional richness against the global pool | `output/realm_usage_fric_ses.csv` | 03b |
 | Morphospace core shared by all realms, and the species in it | `output/morphospace_core_use*.csv`, `output/morphospace_core_species.csv` | 02d |
+| Same on PC3-PC4 | `output/morphospace_core_*_PC3PC4.csv` | S05 |
 | Species and family endemism | `output/species_endemism_summary.csv`, `output/family_endemism.csv` | 03c |
 | Main families per use | `output/top10_families_by_use.csv` | 03c |
 | Main and endemic families per realm | `output/top_families_by_realm.csv`, `output/Supplementary_Table_Endemic_Families_byRealm.csv` | 03d |

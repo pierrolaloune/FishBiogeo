@@ -99,7 +99,7 @@ species_realms <- species_realm %>%
   mutate(Realm = factor(Realm, levels = realm_order)) %>%
   arrange(Realm) %>%
   group_by(Species) %>%
-  summarise(Realm = paste(Realm, collapse = ", "), n_realms = dplyr::n(), .groups = "drop")
+  summarise(Realm = paste(Realm, collapse = ", "), .groups = "drop")
 
 family_lookup <- FishMorph_Traits %>%
   transmute(
@@ -108,19 +108,15 @@ family_lookup <- FishMorph_Traits %>%
   ) %>%
   distinct(Species, .keep_all = TRUE)
 
+# One row per species in the core of at least one use (1 = in the core of this use)
 core_species <- used_points %>%
   filter(in_core) %>%
+  transmute(Species, Usage = factor(Usage, levels = use_order), in_core = 1L) %>%
+  pivot_wider(names_from = Usage, values_from = in_core, names_expand = TRUE) %>%
   left_join(species_realms, by = "Species") %>%
   left_join(family_lookup, by = "Species") %>%
-  mutate(Usage = factor(Usage, levels = use_order)) %>%
-  arrange(Usage, Realm, Family, Species) %>%
-  transmute(
-    Use        = as.character(Usage),
-    Species,
-    Family,
-    Realm,
-    `n realms` = n_realms
-  )
+  arrange(Realm, Family, Species) %>%
+  select(Species, Family, Realm, all_of(use_order))
 
 ## --- (c) Counts per realm ----------------------------------------------------
 
@@ -137,7 +133,7 @@ core_use_realm <- core_use_realm %>%
   ) %>%
   mutate(pct_sp_core = 100 * n_sp_core / n_used)
 
-print(count(core_species, Use = factor(Use, levels = use_order)))
+print(core_species %>% summarise(n_species = n(), across(all_of(use_order), ~ sum(.x, na.rm = TRUE))))
 print(core_use_realm %>% select(Usage, Realm, n_used, n_sp_core, pct_sp_core), n = Inf)
 
 # --- Figure -------------------------------------------------------------------
@@ -188,7 +184,7 @@ saveRDS(core_use_realm, "output/morphospace_core_use_realm.rds")
 readr::write_csv(core_use, "output/morphospace_core_use.csv")
 readr::write_csv(core_use_realm, "output/morphospace_core_use_realm.csv")
 saveRDS(core_species, "output/morphospace_core_species.rds")
-readr::write_csv(core_species, "output/morphospace_core_species.csv")
+readr::write_csv(core_species, "output/morphospace_core_species.csv", na = "")
 
 out_dir <- "figures/02d_Core"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
