@@ -2279,12 +2279,25 @@ compute_morphospace_core <- function(contours_all, pc_set_name, usage_levels, re
       realm    = realm_tbl,
       core     = sfc_to_polygon_df(core) %>% mutate(Usage = u),
       non_core = purrr::imap_dfr(non_core, ~ sfc_to_polygon_df(.x) %>% mutate(Realm = .y)) %>%
-        mutate(Usage = u)
+        mutate(Usage = u),
+      core_sf  = core
     )
   })
 
-  purrr::map(c(use = "use", realm = "realm", core = "core", non_core = "non_core"),
-             ~ bind_rows(purrr::map(per_use, .x)))
+  out <- purrr::map(c(use = "use", realm = "realm", core = "core", non_core = "non_core"),
+                    ~ bind_rows(purrr::map(per_use, .x)))
+  out$core_sf <- setNames(purrr::map(per_use, "core_sf"), usage_levels)
+  out
+}
+
+flag_in_core <- function(points_df, core_sf) {
+  # points_df: one row per Usage x point (x, y); in_core = inside the core of its use
+  purrr::map_dfr(names(core_sf), function(u) {
+    d_u <- points_df %>% filter(Usage == u)
+    if (nrow(d_u) == 0) return(d_u %>% mutate(in_core = logical()))
+    pts <- sf::st_as_sf(d_u, coords = c("x", "y"), remove = FALSE)
+    d_u %>% mutate(in_core = lengths(sf::st_intersects(pts, core_sf[[u]])) > 0)
+  })
 }
 
 plot_morphospace_core <- function(core_obj, usage_name, palette, lims, style) {

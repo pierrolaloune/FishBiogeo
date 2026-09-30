@@ -4,7 +4,7 @@
 .RData
 .Ruserdata
 
-# Recreated by scripts/00a_LoadData.R
+# Recreated by scripts/00a_Data.R
 dataPrepared/GloBasinFish_clean.rds
 
 # Outputs are recreated by the pipeline, except the cached null models

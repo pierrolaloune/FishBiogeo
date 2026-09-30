@@ -1,0 +1,275 @@
+# --- 04a_Overlap --------------------------------------------------------------
+
+# --- Packages + functions -----------------------------------------------------
+
+source("scripts/000_Library.R")
+source("scripts/000_Function.R")
+
+# --- Data ---------------------------------------------------------------------
+
+pca_trait          <- readRDS("dataPrepared/pca_trait.rds")
+tpd_trait          <- readRDS("dataPrepared/tpd_trait.rds")
+GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
+
+## --- (a) Parameters ----------------------------------------------------------
+
+target_uses <- c("Fisheries", "Aquaculture", "Aquarium", "game_fish", "all_uses")
+
+usage_recoding <- c(
+  "game_fish" = "Game fish",
+  "all_uses"  = "All uses"
+)
+
+usage_order <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish", "All uses")
+
+realm_order <- c(
+  "Neotropic",
+  "Afrotropic",
+  "Indo-Malay",
+  "Australasia",
+  "Nearctic",
+  "Palearctic"
+)
+
+sig_levels <- c(
+  "Higher than random (P < 0.05)",
+  "Not different from random",
+  "Lower than random (P < 0.05)"
+)
+
+sig_palette <- c(
+  "Higher than random (P < 0.05)" = "#CC3F0C",
+  "Not different from random"     = "#ECECEC",
+  "Lower than random (P < 0.05)"  = "#0D3B66"
+)
+
+sig_text_col <- c(
+  "Higher than random (P < 0.05)" = "white",
+  "Not different from random"     = "grey45",
+  "Lower than random (P < 0.05)"  = "white"
+)
+
+B_REPS_OVERLAP   <- 999L
+SEED_OVERLAP     <- 42L
+OVERLAP_SES_FILE <- "output/overlap_ecoregion_ses_pvalues.rds"
+
+valid_species        <- names(tpd_trait$TPDs)
+all_required_species <- names(tpd_trait$TPDs)
+
+# --- TPDc and dissimilarity per use -------------------------------------------
+
+results_by_usage <- map(target_uses, function(u) {
+  message("Processing usage: ", u)
+
+  sampUnit_mat <- build_sampUnit_for_usage(
+    dat                  = GloBasinFish_clean,
+    usage_col            = u,
+    valid_species        = valid_species,
+    all_required_species = all_required_species
+  )
+
+  if (is.null(sampUnit_mat)) {
+    return(list(
+      usage = u, sampUnit = NULL, tpdc = NULL, dissim = NULL,
+      P_non_shared = NULL, P_shared = NULL
+    ))
+  }
+
+  tpdc_res   <- TPDc_large(TPDs = tpd_trait, sampUnit = sampUnit_mat)
+  dissim_res <- dissim_large(tpdc_res)
+
+  list(
+    usage        = u,
+    sampUnit     = sampUnit_mat,
+    tpdc         = tpdc_res,
+    dissim       = dissim_res,
+    P_non_shared = dissim_res$communities$P_non_shared,
+    P_shared     = dissim_res$communities$P_shared
+  )
+})
+
+names(results_by_usage) <- target_uses
+
+## --- (a) Long format ---------------------------------------------------------
+
+P_non_shared_long <- map_dfr(
+  target_uses,
+  ~ p_non_shared_to_long(results_by_usage[[.x]]$P_non_shared, usage_col = .x)
+) %>%
+  filter(Community_1 != Community_2)
+
+P_shared_long <- map_dfr(
+  target_uses,
+  ~ p_shared_to_long(
+    P_shared     = results_by_usage[[.x]]$P_shared,
+    P_non_shared = results_by_usage[[.x]]$P_non_shared,
+    usage_col    = .x
+  )
+) %>%
+  filter(Community_1 != Community_2)
+
+# --- Null model ---------------------------------------------------------------
+
+if (!file.exists(OVERLAP_SES_FILE)) {
+  realm_pools <- build_realm_species_pool(
+    GloBasinFish_clean,
+    valid_species = valid_species
+  )
+
+  overlap_ses_raw <- run_null_overlap_all_usages(
+    target_uses      = target_uses,
+    results_by_usage = results_by_usage,
+    TPDs             = tpd_trait,
+    realm_pools      = realm_pools,
+    B                = B_REPS_OVERLAP,
+    seed             = SEED_OVERLAP,
+    verbose          = TRUE
+  ) %>%
+    group_by(Usage, Metric) %>%
+    mutate(Padj = stats::p.adjust(Pval, method = "BH")) %>%
+    ungroup() %>%
+    mutate(
+      Significant = !is.na(Pval) & Pval < 0.05,
+      Direction = case_when(
+        is.na(SES)   ~ NA_character_,
+        !Significant ~ "Not different from random",
+        SES > 0      ~ "Higher than random",
+        TRUE         ~ "Lower than random"
+      ),
+      Usage = factor(
+        dplyr::recode(Usage, !!!usage_recoding, .default = Usage),
+        levels = usage_order
+      )
+    ) %>%
+    arrange(Metric, Usage, Community_1, Community_2)
+
+  saveRDS(overlap_ses_raw, OVERLAP_SES_FILE)
+}
+
+overlap_ses_tbl <- readRDS(OVERLAP_SES_FILE)
+
+## --- (a) Summary -------------------------------------------------------------
+
+overlap_summary <- overlap_ses_tbl %>%
+  filter(Metric == "P_shared", is.finite(Observed), Usage != "All uses") %>%
+  summarise(
+    n    = n(),
+    mean = mean(Observed) * 100,
+    sd   = sd(Observed) * 100,
+    se   = sd(Observed) / sqrt(n()) * 100,
+    min  = min(Observed) * 100,
+    max  = max(Observed) * 100
+  )
+
+cat(sprintf(
+  "Mean overlap between realms (per use): %.1f ± %.1f%% (SD; n = %d realm pairs x uses; range %.1f-%.1f%%)\n",
+  overlap_summary$mean, overlap_summary$sd, overlap_summary$n,
+  overlap_summary$min, overlap_summary$max
+))
+
+## --- (b) Table ---------------------------------------------------------------
+
+overlap_ses_table <- overlap_ses_tbl %>%
+  transmute(
+    Usage           = as.character(Usage),
+    Metric          = Metric,
+    Realm1          = Community_1,
+    Realm2          = Community_2,
+    Observed        = round(Observed, 3),
+    `Mean null`     = round(MeanRd, 3),
+    `SD null`       = round(SdRd, 4),
+    `Null CI 2.5%`  = round(CI025Rd, 3),
+    `Null CI 97.5%` = round(CI975Rd, 3),
+    SES             = round(SES, 2),
+    p               = fmt_p(Pval),
+    `p (BH)`        = fmt_p(Padj),
+    Direction       = Direction,
+    B               = Nreps
+  )
+
+# --- Figure -------------------------------------------------------------------
+
+heat_data <- overlap_ses_tbl %>%
+  filter(Metric == "P_shared", is.finite(Observed)) %>%
+  mutate(
+    i1 = match(Community_1, realm_order),
+    i2 = match(Community_2, realm_order)
+  ) %>%
+  filter(!is.na(i1), !is.na(i2), i1 != i2) %>%
+  transmute(
+    Usage,
+    x = factor(realm_order[pmin(i1, i2)], levels = realm_order[-length(realm_order)]),
+    y = factor(realm_order[pmax(i1, i2)], levels = rev(realm_order[-1])),
+    P_shared = Observed,
+    SES,
+    Pval,
+    sig = factor(
+      case_when(
+        is.na(Pval) | is.na(SES) ~ "Not different from random",
+        Pval < 0.05 & SES > 0    ~ "Higher than random (P < 0.05)",
+        Pval < 0.05 & SES < 0    ~ "Lower than random (P < 0.05)",
+        TRUE                     ~ "Not different from random"
+      ),
+      levels = sig_levels
+    )
+  ) %>%
+  mutate(
+    label     = formatC(P_shared, format = "f", digits = 2),
+    label_col = unname(sig_text_col[as.character(sig)])
+  )
+
+p1 <- ggplot(heat_data, aes(x = x, y = y, fill = sig)) +
+  geom_tile(colour = "white", linewidth = 1.2) +
+  geom_text(
+    aes(label = label, colour = label_col),
+    size = 3, fontface = "bold", show.legend = FALSE
+  ) +
+  scale_colour_identity() +
+  scale_fill_manual(values = sig_palette, drop = FALSE, name = NULL) +
+  scale_x_discrete(expand = expansion(0)) +
+  scale_y_discrete(expand = expansion(0)) +
+  facet_wrap(~ Usage, ncol = 3, drop = FALSE) +
+  coord_fixed() +
+  guides(
+    fill = guide_legend(
+      nrow = 3, byrow = TRUE,
+      override.aes = list(colour = "white", linewidth = 0.6)
+    )
+  ) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid             = element_blank(),
+    panel.spacing          = unit(1.1, "lines"),
+    axis.text.x            = element_text(angle = 45, hjust = 1, size = 9),
+    axis.text.y            = element_text(size = 9),
+    axis.ticks             = element_blank(),
+    strip.text             = element_text(face = "bold", hjust = 0),
+    legend.position        = "inside",
+    legend.position.inside = c(0.85, 0.18),
+    legend.justification   = c(0.5, 0.5),
+    legend.background      = element_blank(),
+    legend.key.size        = unit(0.5, "cm"),
+    legend.text            = element_text(size = 10),
+    plot.margin            = margin(6, 6, 6, 6)
+  )
+
+print(p1)
+
+# --- Save ---------------------------------------------------------------------
+
+out_dir <- "figures/04a_Overlap"
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+
+saveRDS(P_non_shared_long, "output/P_non_shared_by_usage_long.rds")
+saveRDS(P_shared_long,     "output/P_shared_by_usage_long.rds")
+readr::write_csv(overlap_ses_table, "output/overlap_ecoregion_ses_pvalues.csv", na = "")
+
+ggsave(file.path(out_dir, "overlap_pshared_significance.png"), p1,
+       width = 230, height = 190, units = "mm", dpi = 300, bg = "white")
+ggsave(file.path(out_dir, "overlap_pshared_significance.pdf"), p1,
+       width = 230, height = 190, units = "mm", bg = "white")
+
+# --- Session ------------------------------------------------------------------
+
+sessionInfo()
