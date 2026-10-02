@@ -22,7 +22,7 @@ FishBiogeo/
 │   ├── 03a_Unique_FRic.R                       # Functional richness unique to each realm
 │   ├── 03b_Map_FRic.R                          # Map of unique functional richness
 │   ├── 03c_Families_Use.R                      # Species and family endemism, main families per use
-│   ├── 03d_Families_Realm.R                    # Main families (> 5% of used species) per realm
+│   ├── 03d_Families_Realm.R                    # Main families (>= 10 used species and > 3%) per realm
 │   ├── 04a_Overlap.R                           # Functional overlap between realms [LONG]
 │   ├── 04b_Radar.R                             # Mean shared functional space per realm
 │   ├── S01_Funspace.R                          # Optional: functional space per realm x use (not in 000_Run_All.R)

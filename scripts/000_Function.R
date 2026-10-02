@@ -2845,7 +2845,7 @@ build_family_usage_table <- function(species_master, species_realm_long, realm_o
 
 # --- Families per realm -------------------------------------------------------
 
-top_families_by_realm <- function(df, min_pct = 5) {
+top_families_by_realm <- function(df, min_sp = 10, min_pct = 3) {
   df %>%
     filter(!is.na(Family), Family != "") %>%
     distinct(Species, Realm, Order, Family) %>%
@@ -2862,7 +2862,7 @@ top_families_by_realm <- function(df, min_pct = 5) {
       pct_sp = 100 * n_sp / n_sp_realm,
       rank   = min_rank(desc(n_sp))
     ) %>%
-    filter(pct_sp > min_pct) %>%
+    filter(n_sp >= min_sp, pct_sp > min_pct) %>%
     arrange(rank, Family, .by_group = TRUE) %>%
     ungroup()
 }
@@ -2929,43 +2929,70 @@ silhouette_grob <- function(img, flip = FALSE, col = "grey15", just = "centre") 
   grid::grobTree(grid::gTree(children = grid::gList(pic), vp = fit_vp))
 }
 
-plot_realm_family_bars <- function(df_r, fill_col, sil_grobs, x_max, n_rows, panel_w_mm,
-                                   pos, text_pt, small_pt) {
-  # x in mm from the left edge of the panel, y in rows (row i at y = -i),
+realm_family_rows <- function(df_r, x_max, pos) {
+  # x and y in mm (header above y = 0, row i centred at y = -pad - (i - 0.5) * row_h),
   # so that every panel shares the same bar scale and row height.
-  bar_mm <- panel_w_mm - pos$bar_x - pos$value_w
-
-  df_r <- df_r %>%
+  df_r %>%
     arrange(rank, Family) %>%
     mutate(
-      y       = -row_number(),
-      bar_end = pos$bar_x + bar_mm * pct_sp / x_max,
-      val_lab = sprintf("%.1f%% (%d sp.)", pct_sp, n_sp)
+      y       = -pos$pad - (row_number() - 0.5) * pos$row_h,
+      bar_end = pos$bar_x + pos$bar_max * pct_sp / x_max,
+      val_lab = sprintf("%.1f%% (%d sp.)", pct_sp, n_sp),
+      # value written inside the bar when it fits, on its right otherwise
+      inside  = bar_end - pos$bar_x >= pos$value_w + 2 * pos$value_gap,
+      val_x   = if_else(inside, bar_end - pos$value_gap, bar_end + pos$value_gap),
+      row_end = if_else(inside, bar_end, val_x + pos$value_w)
     )
+}
+
+# Panel extent in mm: as wide as its longest row, as high as its number of families
+realm_family_panel_size <- function(df_r, x_max, pos) {
+  rows <- realm_family_rows(df_r, x_max, pos)
+
+  tibble(
+    panel_w = max(rows$row_end) + pos$pad,
+    panel_h = pos$header_h + 2 * pos$pad + nrow(rows) * pos$row_h
+  )
+}
+
+plot_realm_family_bars <- function(df_r, realm_name, fill_col, sil_grobs, x_max,
+                                   pos, title_pt, text_pt, small_pt) {
+  size     <- realm_family_panel_size(df_r, x_max, pos)
+  body_h   <- size$panel_h - pos$header_h
+  col_head <- if (realm_name == "Indo-Malay") "grey15" else "white"
+
+  df_r <- realm_family_rows(df_r, x_max, pos) %>%
+    mutate(val_col = if_else(inside, col_head, "grey25"))
 
   sil_layers <- purrr::map(seq_len(nrow(df_r)), function(i) {
     annotation_custom(
       sil_grobs[[df_r$Family[i]]],
-      xmin = 0,                        xmax = pos$sil_w,
+      xmin = pos$pad,                   xmax = pos$pad + pos$sil_w,
       ymin = df_r$y[i] - pos$sil_h / 2, ymax = df_r$y[i] + pos$sil_h / 2
     )
   })
 
   ggplot(df_r) +
+    annotate("rect", xmin = 0, xmax = size$panel_w, ymin = 0, ymax = pos$header_h,
+             fill = fill_col, colour = NA) +
+    annotate("text", x = pos$pad, y = pos$header_h / 2, label = realm_name,
+             hjust = 0, size = title_pt / .pt, fontface = "bold", colour = col_head) +
+    annotate("text", x = size$panel_w - pos$pad, y = pos$header_h / 2,
+             label = sprintf("n = %d used species", df_r$n_sp_realm[1]),
+             hjust = 1, size = text_pt / .pt, colour = col_head) +
     annotate("segment", x = pos$bar_x, xend = pos$bar_x,
-             y = -1 + pos$bar_h, yend = -nrow(df_r) - pos$bar_h,
+             y = max(df_r$y) + pos$bar_h, yend = min(df_r$y) - pos$bar_h,
              colour = "grey60", linewidth = 0.25) +
     geom_rect(aes(xmin = pos$bar_x, xmax = bar_end,
                   ymin = y - pos$bar_h / 2, ymax = y + pos$bar_h / 2),
               fill = fill_col) +
-    geom_text(aes(x = bar_end + pos$value_gap, y = y, label = val_lab),
-              hjust = 0, size = small_pt / .pt, colour = "grey25") +
-    geom_text(aes(x = pos$label_x, y = y + pos$family_dy, label = Family),
+    geom_text(aes(x = val_x, y = y, label = val_lab, hjust = as.numeric(inside), colour = val_col),
+              size = small_pt / .pt) +
+    geom_text(aes(x = pos$label_x, y = y, label = Family),
               hjust = 0, size = text_pt / .pt, fontface = "bold", colour = "grey10") +
-    geom_text(aes(x = pos$label_x, y = y + pos$order_dy, label = Order),
-              hjust = 0, size = small_pt / .pt, colour = "grey45") +
     sil_layers +
-    coord_cartesian(xlim = c(0, panel_w_mm), ylim = c(-n_rows - 0.5, -0.5),
+    scale_colour_identity() +
+    coord_cartesian(xlim = c(0, size$panel_w), ylim = c(-body_h, pos$header_h),
                     expand = FALSE, clip = "off") +
     theme_void()
 }
