@@ -147,6 +147,36 @@ realm_usage_uniqueness <- realm_usage_uniqueness %>%
     )
   )
 
+## --- (c) Unique species ------------------------------------------------------
+
+# Species occupying >= 1 cell of its realm's unique functional space, per usage
+unique_species_long <- purrr::map_dfr(usage_order, function(u) {
+  realms_present <- eco_usage %>%
+    filter(Usage == u) %>% pull(Ecoregion) %>% unique() %>% intersect(realm_order)
+
+  realm_species <- purrr::map(realms_present, function(n) {
+    eco_usage %>% filter(Usage == u, Ecoregion == n) %>% pull(Species) %>% unique()
+  })
+  names(realm_species) <- realms_present
+
+  realm_cells <- purrr::map(realm_species, ~ unique(unlist(sp_indices[.x], use.names = FALSE)))
+
+  purrr::map_dfr(realms_present, function(n) {
+    cells_other  <- unique(unlist(realm_cells[setdiff(realms_present, n)], use.names = FALSE))
+    cells_unique <- setdiff(realm_cells[[n]], cells_other)
+    sp_unique    <- realm_species[[n]][purrr::map_lgl(realm_species[[n]],
+                                                      ~ any(sp_indices[[.x]] %in% cells_unique))]
+    tibble::tibble(Realm = n, Species = sp_unique, Usage = u)
+  })
+})
+
+unique_species_realm <- unique_species_long %>%
+  mutate(value = 1L) %>%
+  pivot_wider(names_from = Usage, values_from = value, values_fill = 0L) %>%
+  select(Realm, Species, any_of(usage_order)) %>%
+  mutate(Realm = factor(Realm, levels = realm_order)) %>%
+  arrange(Realm, Species)
+
 # --- Figure -------------------------------------------------------------------
 
 ## --- (a) Unique FRic per use -------------------------------------------------
@@ -185,6 +215,8 @@ p_ses <- ggplot(ses_long, aes(x = SES_unique, y = Realm, color = Realm)) +
 
 saveRDS(realm_usage_uniqueness, "output/realm_usage_uniqueness.rds")
 write.csv(realm_usage_uniqueness, "output/realm_usage_uniqueness.csv", row.names = FALSE)
+saveRDS(unique_species_realm, "output/unique_species_realm.rds")
+write.csv(unique_species_realm, "output/unique_species_realm.csv", row.names = FALSE)
 
 out_dir <- "figures/03a_Unique_FRic"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
