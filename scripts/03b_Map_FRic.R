@@ -76,10 +76,31 @@ td_realm_usage <- eco_usage %>%
 sp_indices  <- extract_species_cells(tpd_trait)$indices
 cell_volume <- tpd_trait$data$cell_volume
 
+use_order_all <- c(use_order, "All uses")
+
+eco_usage_all <- bind_rows(
+  eco_usage,
+  eco_usage %>% distinct(Ecoregion, Species) %>% mutate(Usage = "All uses")
+)
+
 null_fric_global <- null_fric_global_pool(
-  eco_usage, use_order, names(eco_palette), sp_indices, cell_volume,
+  eco_usage_all, use_order_all, names(eco_palette), sp_indices, cell_volume,
   n_reps = n_reps, seed = seed_fric
 )
+
+fric_glob_table <- null_fric_global %>%
+  arrange(factor(Usage, levels = use_order_all), factor(Realm, levels = names(eco_palette))) %>%
+  transmute(
+    Use             = Usage,
+    Realm           = Realm,
+    `n sp`          = n_sp,
+    `n pool`        = n_pool,
+    `Observed (%)`  = round(pct_FRic_obs, 1),
+    `Null mean (%)` = round(pct_FRic_null_mean, 1),
+    `Null 95% CI`   = sprintf("%.1f - %.1f", pct_FRic_CI025, pct_FRic_CI975),
+    SES             = round(SES_FRic, 2),
+    p               = fmt_p(P_FRic)
+  )
 
 # --- SES table ----------------------------------------------------------------
 
@@ -256,6 +277,7 @@ p_final <- title_a / wrap_elements(full = p_map_panels) / title_b / p_ses +
 
 saveRDS(ses_table, "output/realm_usage_fric_ses.rds")
 write.csv(ses_table, "output/realm_usage_fric_ses.csv", row.names = FALSE)
+readr::write_csv(fric_glob_table, "output/realm_usage_fric_glob_table.csv", na = "")
 
 out_dir <- "figures/03b_Map_FRic"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
