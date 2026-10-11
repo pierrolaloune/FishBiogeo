@@ -18,7 +18,8 @@ realm_usage_uniqueness <- readRDS("output/realm_usage_uniqueness.rds")
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-use_order <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order     <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order_all <- c(use_order, "All uses")  # "All uses" includes Bait
 
 eco_dark <- setNames(
   grDevices::rgb(t(grDevices::col2rgb(eco_palette) * 0.7), maxColorValue = 255),
@@ -59,7 +60,7 @@ usage_long <- as.data.frame(pca_trait$uses) %>%
 eco_usage <- GloBasinFish_filtered %>%
   distinct(Ecoregion, Species) %>%
   inner_join(usage_long, by = "Species") %>%
-  filter(Species %in% names(tpd_trait$TPDs), Usage %in% use_order)
+  filter(Species %in% names(tpd_trait$TPDs), Usage %in% use_order_all)
 
 # --- Taxonomic richness -------------------------------------------------------
 
@@ -76,15 +77,8 @@ td_realm_usage <- eco_usage %>%
 sp_indices  <- extract_species_cells(tpd_trait)$indices
 cell_volume <- tpd_trait$data$cell_volume
 
-use_order_all <- c(use_order, "All uses")
-
-eco_usage_all <- bind_rows(
-  eco_usage,
-  eco_usage %>% distinct(Ecoregion, Species) %>% mutate(Usage = "All uses")
-)
-
 null_fric_global <- null_fric_global_pool(
-  eco_usage_all, use_order_all, names(eco_palette), sp_indices, cell_volume,
+  eco_usage, use_order_all, names(eco_palette), sp_indices, cell_volume,
   n_reps = n_reps, seed = seed_fric
 )
 
