@@ -20,7 +20,9 @@ required_packages <- c(
   "rnaturalearthdata",
   "rphylopic",
   "grImport2",
-  "missForest"
+  "missForest",
+  "patchwork",
+  "mgcv"
 )
 
 # --- Installation -------------------------------------------------------------
