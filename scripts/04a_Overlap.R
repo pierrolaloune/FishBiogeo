@@ -43,10 +43,22 @@ sig_palette <- c(
   "Lower than random (P < 0.05)"  = unname(eco_palette["Neotropic"])
 )
 
-sig_text_col <- c(
-  "Higher than random (P < 0.05)" = "white",
-  "Not different from random"     = "grey30",
-  "Lower than random (P < 0.05)"  = "white"
+# Diverging, colour-blind-safe gradient for the SES (ColorBrewer PuOr), centred
+# on 0 and on a pseudo-log scale so that both small and large SES are resolved
+ses_neg     <- c("#542788", "#8073AC", "#B2ABD2", "#D8DAEB")
+ses_pos     <- c("#FEE0B6", "#FDB863", "#E08214", "#B35806", "#7F3B08")
+ses_mid     <- "#F7F7F7"
+SES_LIMS    <- c(-3, 20)
+SES_BREAKS  <- c(-2, 0, 2, 5, 10, 20)
+ses_trans   <- scales::pseudo_log_trans(sigma = 1)
+SES_DARK    <- c(-2, 7)   # SES outside this range: cell text in white
+
+ses_lims_t  <- ses_trans$transform(SES_LIMS)
+ses_zero    <- scales::rescale(0, from = ses_lims_t)
+ses_values  <- c(
+  seq(0, ses_zero, length.out = length(ses_neg) + 1)[-(length(ses_neg) + 1)],
+  ses_zero,
+  seq(ses_zero, 1, length.out = length(ses_pos) + 1)[-1]
 )
 
 FIG_WIDTH_MM <- 183
@@ -247,7 +259,8 @@ heat_data <- bind_rows(
   mutate(
     x         = factor(x, levels = realm_order),
     y         = factor(y, levels = rev(realm_order)),
-    label_col = unname(sig_text_col[as.character(sig)])
+    label_col = ifelse(is.finite(SES) & (SES < SES_DARK[1] | SES > SES_DARK[2]), "white", "grey20"),
+    label_face = ifelse(sig == "Not different from random", "plain", "bold")
   )
 
 ## --- (b) Panels --------------------------------------------------------------
@@ -271,18 +284,36 @@ fig_annotation <- plot_annotation(
 )
 
 panels <- purrr::imap(usage_order, function(u, i) {
-  ggplot(filter(heat_data, Usage == u), aes(x = x, y = y, fill = sig)) +
-    geom_tile(colour = "white", linewidth = 0.5, show.legend = TRUE) +
-    geom_text(aes(label = label, colour = label_col), size = CELL_PT / .pt, show.legend = FALSE) +
+  ggplot(filter(heat_data, Usage == u), aes(x = x, y = y, fill = SES)) +
+    geom_tile(colour = "white", linewidth = 0.5) +
+    geom_text(aes(label = label, colour = label_col, fontface = label_face),
+              size = CELL_PT / .pt, show.legend = FALSE) +
     scale_colour_identity() +
-    scale_fill_manual(
-      values = sig_palette, drop = FALSE,
-      name   = "Lower triangle: proportion of shared space\nUpper triangle: SES"
+    scale_fill_gradientn(
+      colours  = c(ses_neg, ses_mid, ses_pos),
+      values   = ses_values,
+      trans    = ses_trans,
+      limits   = SES_LIMS,
+      breaks   = SES_BREAKS,
+      oob      = scales::squish,
+      na.value = "grey92",
+      name     = paste0(
+        "Lower triangle: proportion of shared space\n",
+        "Upper triangle: SES\n",
+        "Bold: different from random (P < 0.05)\n\n",
+        "Standardised effect size (SES)"
+      )
     ) +
     scale_x_discrete(drop = FALSE, expand = expansion(0)) +
     scale_y_discrete(drop = FALSE, expand = expansion(0)) +
     coord_fixed() +
-    guides(fill = guide_legend(ncol = 1, override.aes = list(colour = "white"))) +
+    guides(fill = guide_colourbar(
+      direction      = "horizontal",
+      title.position = "top",
+      barwidth       = unit(40, "mm"),
+      barheight      = unit(2.5, "mm"),
+      ticks.colour   = "white"
+    )) +
     labs(title = paste0(letters[i], "  ", u), x = NULL, y = NULL) +
     theme_fig +
     if (i %% 3 != 1) theme(axis.text.y = element_blank()) else NULL
@@ -374,7 +405,8 @@ saveRDS(P_shared_long,     "output/P_shared_by_usage_long.rds")
 readr::write_csv(overlap_ses_table, "output/overlap_ecoregion_ses_pvalues.csv", na = "")
 
 ggsave(file.path(out_dir, "overlap_pshared_significance.pdf"), fig,
-       width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", bg = "white")
+       width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", bg = "white",
+       device = cairo_pdf)
 ggsave(file.path(out_dir, "overlap_pshared_significance.png"), fig,
        width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", dpi = 300, bg = "white")
 
