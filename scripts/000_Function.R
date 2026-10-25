@@ -650,6 +650,28 @@ run_null_FRed_all_realms <- function(TPD_by_eco,
 
 # --- SES and P ----------------------------------------------------------------
 
+# Two-sided permutation P: 2 * min(P upper, P lower), with
+# P upper = (1 + #null >= obs) / (B + 1) and P lower = (1 + #null <= obs) / (B + 1).
+# P is then BH-adjusted within each family of tests (null_padj).
+
+# BH within one family of tests: call inside group_by() for several families
+null_padj <- function(p) {
+  stats::p.adjust(p, method = "BH")
+}
+
+null_significant <- function(padj, alpha = 0.05) {
+  !is.na(padj) & padj < alpha
+}
+
+null_direction <- function(ses, padj, alpha = 0.05) {
+  dplyr::case_when(
+    is.na(padj)                       ~ NA_character_,
+    !null_significant(padj, alpha)    ~ "Not different from random",
+    ses > 0                           ~ "Higher than random",
+    TRUE                              ~ "Lower than random"
+  )
+}
+
 perm_stats <- function(obs, rand, probs = c(0.025, 0.975)) {
   rand <- as.numeric(rand)
   rand <- rand[is.finite(rand)]
@@ -674,15 +696,10 @@ perm_stats <- function(obs, rand, probs = c(0.025, 0.975)) {
   }
 
   if (!is.finite(obs) || B < 1) {
-    p_upper <- NA_real_
-    p_lower <- NA_real_
-    p_two   <- NA_real_
+    p_two <- NA_real_
   } else {
-    ge <- sum(rand >= obs)
-    le <- sum(rand <= obs)
-
-    p_upper <- (1 + ge) / (B + 1)
-    p_lower <- (1 + le) / (B + 1)
+    p_upper <- (1 + sum(rand >= obs)) / (B + 1)
+    p_lower <- (1 + sum(rand <= obs)) / (B + 1)
     p_two   <- min(1, 2 * min(p_upper, p_lower))
   }
 
@@ -694,8 +711,6 @@ perm_stats <- function(obs, rand, probs = c(0.025, 0.975)) {
     CI975Rd  = ci975,
     SES      = ses,
     Pval     = p_two,
-    Pupper   = p_upper,
-    Plower   = p_lower,
     Nreps    = B
   )
 }
@@ -769,8 +784,7 @@ compute_ses_one_row <- function(ecoregion, usage, n_sp, fric_obs, pool_vec, n_re
       Pool_size = length(pool_vec),
       FRic_obs = fric_obs,
       FRic_null_mean = NA_real_, FRic_null_sd = NA_real_,
-      SES_FRic = NA_real_,
-      P_right = NA_real_, P_left = NA_real_, P_two = NA_real_, Nreps = 0L,
+      SES_FRic = NA_real_, Pval = NA_real_, Nreps = 0L,
       FRic_null_values = list(NA_real_)
     ))
   }
@@ -780,27 +794,7 @@ compute_ses_one_row <- function(ecoregion, usage, n_sp, fric_obs, pool_vec, n_re
     fast_fric_from_pool(pool_vec, n_sp, species_indices_list, cell_volume)
   )
 
-  null_mean <- mean(null_vals, na.rm = TRUE)
-  null_sd   <- sd(null_vals, na.rm = TRUE)
-
-  ses_val <- if (is.finite(null_sd) && null_sd > 0) {
-    (fric_obs - null_mean) / null_sd
-  } else {
-    NA_real_
-  }
-
-  null_ok <- null_vals[is.finite(null_vals)]
-  B_ok    <- length(null_ok)
-
-  if (B_ok < 1) {
-    p_right <- NA_real_
-    p_left  <- NA_real_
-    p_two   <- NA_real_
-  } else {
-    p_right <- (1 + sum(null_ok >= fric_obs)) / (B_ok + 1)
-    p_left  <- (1 + sum(null_ok <= fric_obs)) / (B_ok + 1)
-    p_two   <- min(1, 2 * min(p_right, p_left))
-  }
+  ps <- perm_stats(obs = fric_obs, rand = null_vals)
 
   tibble::tibble(
     Ecoregion = ecoregion,
@@ -808,13 +802,11 @@ compute_ses_one_row <- function(ecoregion, usage, n_sp, fric_obs, pool_vec, n_re
     N_sp = n_sp,
     Pool_size = length(pool_vec),
     FRic_obs = fric_obs,
-    FRic_null_mean = null_mean,
-    FRic_null_sd = null_sd,
-    SES_FRic = ses_val,
-    P_right = p_right,
-    P_left = p_left,
-    P_two = p_two,
-    Nreps = B_ok,
+    FRic_null_mean = ps$MeanRd,
+    FRic_null_sd = ps$SdRd,
+    SES_FRic = ps$SES,
+    Pval = ps$Pval,
+    Nreps = ps$Nreps,
     FRic_null_values = list(null_vals)
   )
 }
@@ -843,7 +835,7 @@ run_null_FRic_by_realm <- function(TPDc_by_eco, TPDsp, B = 999, seed = 123) {
   }) %>%
     dplyr::transmute(Realm = Ecoregion, Usage, n = N_sp, Pool_size,
                      FRic_null_mean, FRic_null_sd,
-                     FRic_SES = SES_FRic, FRic_p = P_two, Nreps)
+                     FRic_SES = SES_FRic, FRic_p = Pval, Nreps)
 }
 
 null_unique_one_usage <- function(u, eco_usage, sp_global_u, realms_present,
@@ -2031,7 +2023,7 @@ make_p3_group <- function(axes_subset, plot_df, world_means, direction_df, palet
   ) %>%
     patchwork::wrap_plots(ncol = 1) +
     patchwork::plot_annotation(
-      caption = "Filled point = SES significant vs null model (Padj < 0.05); ▲ higher / ▼ lower than expected.",
+      caption = "Filled point = different from the null model (two-sided P, BH < 0.05); ▲ higher / ▼ lower than expected.",
       theme = theme(plot.caption = element_text(size = 9, color = "grey40", hjust = 0))
     )
 }
@@ -3052,7 +3044,7 @@ range_frac <- function(sp, scores_mat, pool_range) {
 }
 
 interpret_occupation <- function(metric, ses, p) {
-  if (!is.finite(ses) || !is.finite(p) || p >= 0.05) return("~ random")
+  if (!is.finite(ses) || !null_significant(p)) return("~ random")
   switch(
     metric,
     FRic          = if (ses < 0) "RESTRICTED (volume < expected)" else "EXPANDED (volume > expected)",

@@ -137,7 +137,7 @@ metric_summary <- purrr::imap_dfr(obs, function(value, metric) {
     null_ci_2.5    = ps$CI025Rd,
     null_ci_97.5   = ps$CI975Rd,
     SES            = ps$SES,
-    p_two_sided    = ps$Pval,
+    p              = ps$Pval,
     B              = ps$Nreps,
     interpretation = interpret_occupation(metric, ps$SES, ps$Pval)
   )

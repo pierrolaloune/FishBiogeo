@@ -7,8 +7,8 @@ source("scripts/000_Function.R")
 
 # --- Data ---------------------------------------------------------------------
 
-contours_all <- readRDS("output/realm_contours_overlap.rds")      # 02b
-scores_long  <- readRDS("output/pca_scores_long_use_realm.rds")   # 02a
+contours_all <- readRDS("output/realm_contours_overlap.rds")      # 03a
+scores_long  <- readRDS("output/pca_scores_long_use_realm.rds")   # S01
 
 ## --- (a) Parameters ----------------------------------------------------------
 
@@ -79,7 +79,7 @@ fig_annotation <- plot_annotation(
 
 # --- Core ---------------------------------------------------------------------
 
-# Projection on PC1 and PC2 of the morphospace core shared by all realms (as in 02d)
+# Projection on PC1 and PC2 of the morphospace core shared by all realms (as in 03b)
 core_obj   <- compute_morphospace_core(contours_all, "PC1PC2", use_order, names(eco_palette))
 core_bands <- core_axis_intervals(core_obj$core)
 

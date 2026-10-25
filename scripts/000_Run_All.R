@@ -5,21 +5,14 @@
 pipeline <- c(
   "scripts/00a_Data.R",
   "scripts/00b_PCA_Realm.R",
-  "scripts/01_FD_Metrics.R",
-  "scripts/02a_PC_Scores.R",
-  "scripts/02b_Contours.R",
-  "scripts/02c_Loadings.R",
-  "scripts/02d_Core.R",
-  "scripts/03a_Unique_FRic.R",
-  "scripts/03b_Map_FRic.R",
-  "scripts/03c_Families_Use.R",
-  "scripts/03d_Families_Realm.R",
-  "scripts/04a_Overlap.R",
-  "scripts/04b_Radar.R",
-  "scripts/S02_FRic_Richness.R",
-  "scripts/S03_Species_Table.R",
-  "scripts/S04_Family_Table.R",
-  "scripts/S05_Core_PC34.R"
+  "scripts/01a_Unique_FRic.R",     # Fig. 1
+  "scripts/01b_Map_FRic.R",        # Fig. 1a-b
+  "scripts/02_FD_Metrics.R",       # Table 1
+  "scripts/03a_Contours.R",        # Fig. 2
+  "scripts/03b_Core.R",            # Fig. 2
+  "scripts/04_Overlap.R",          # Fig. 3
+  "scripts/05_Families_Realm.R",   # Fig. 4
+  "scripts/S01_PC_Scores.R"        # Fig. S1
 )
 
 # --- Run ----------------------------------------------------------------------
