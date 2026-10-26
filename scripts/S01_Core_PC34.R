@@ -1,6 +1,6 @@
-# --- X13_Core_PC34 ------------------------------------------------------------
+# --- S01_Core_PC34 ------------------------------------------------------------
 
-# Same as 03b_Core on PC3-PC4 (supplementary)
+# Same as 03b_Core on PC3-PC4 (supplementary of Fig. 2)
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -13,6 +13,9 @@ contours_all       <- readRDS("output/realm_contours_overlap.rds")   # 03a
 pca_trait          <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))   # PC1 flipped as in 03a
 GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
 FishMorph_Traits   <- as.data.frame(readRDS("dataPrepared/FishMORPH_Traits.rds"))
+core_tpd           <- readRDS("output/S03_core_tpd.rds")                # S03 (4D core null model)
+scores_long        <- readRDS("output/pca_scores_long_use_realm.rds")   # S02
+mean_pc_null       <- readr::read_csv("output/mean_PC_null_model.csv", show_col_types = FALSE)   # S02
 
 ## --- (a) Parameters ----------------------------------------------------------
 
@@ -22,11 +25,21 @@ PC_SET      <- "PC3PC4"
 PC_AXES     <- c(3, 4)   # axes of PC_SET
 AXIS_LABS   <- paste0("PC", PC_AXES)
 
-FIG_WIDTH_MM <- 183
-MARGIN_MM    <- 2
-SPACING_MM   <- 4
+CORE_4D_SPACE <- "4D (PC1-PC4)"
+CORE_4D_QUANT <- 0.95   # quantile of the 4D test shown under the morphospaces
+
+TITLE_A <- "a  Morphological common core of each human use across biogeographical realms"
+TITLE_B <- "b  Morphological spectra of each human use across biogeographical realms"
+
+FIG_WIDTH_MM  <- 183
+MARGIN_MM     <- 2
+SPACING_MM    <- 3
+TITLE_ROW_MM  <- 6
+RIDGE_H_MM    <- 95
+LEGEND_MM     <- 18
 
 TITLE_PT <- 8
+STATS_PT <- 6.5
 TEXT_PT  <- 6
 TICK_PT  <- 5
 
@@ -39,11 +52,27 @@ CORE_STYLE <- list(
   non_core_linewidth  = 0.2
 )
 
-theme_fig <- theme_classic(base_size = TEXT_PT) +
+RIDGE_STYLE <- list(
+  ridge_linewidth = 0.2,
+  world_linewidth = 0.25,
+  band_fill       = "grey85",
+  band_alpha      = 0.35,
+  zero_col        = "grey35",
+  zero_linewidth  = 0.25,
+  tri_size        = 0.8,
+  tri_dx          = 0.3,    # PC units right of the ridge end
+  tri_nudge       = 0.25,   # above the realm baseline
+  tri_stroke      = 0.2,
+  tri_col         = "grey20"
+)
+
+theme_morpho <- theme_classic(base_size = TEXT_PT) +
   theme(
-    plot.title          = element_text(size = TITLE_PT, face = "bold", margin = margin(b = 0.5, unit = "mm")),
-    plot.subtitle       = element_text(size = TEXT_PT, colour = "grey20", margin = margin(b = 1.5, unit = "mm")),
-    plot.title.position = "plot",
+    plot.title          = element_text(size = TEXT_PT + 1, face = "bold", margin = margin(b = 1, unit = "mm")),
+    plot.title.position = "panel",
+    plot.caption        = element_text(size = STATS_PT, colour = "grey10", hjust = 0.5,
+                                       lineheight = 1.1, margin = margin(t = 1.5, unit = "mm")),
+    plot.caption.position = "panel",
     plot.margin         = margin(t = 0, r = SPACING_MM, b = SPACING_MM, l = 0, unit = "mm"),
     axis.line           = element_line(colour = "grey40", linewidth = 0.25),
     axis.ticks          = element_line(colour = "grey40", linewidth = 0.25),
@@ -52,6 +81,17 @@ theme_fig <- theme_classic(base_size = TEXT_PT) +
     axis.title          = element_text(size = TEXT_PT, colour = "grey30"),
     legend.position     = "none"
   )
+
+theme_ridges <- theme(
+  plot.margin        = margin(t = 0, r = SPACING_MM, b = 0, l = 0, unit = "mm"),
+  panel.grid.major.x = element_blank(),
+  panel.spacing      = unit(SPACING_MM, "mm"),
+  strip.text.x       = element_blank(),
+  strip.text.y       = element_text(size = TEXT_PT + 1, face = "bold", margin = margin(l = 3, unit = "mm")),
+  axis.text.y        = element_blank(),
+  axis.text.x        = element_text(size = TICK_PT, colour = "grey30"),
+  axis.title.x       = element_text(size = TEXT_PT, colour = "grey30")
+)
 
 fig_annotation <- plot_annotation(
   theme = theme(plot.margin = margin(MARGIN_MM, MARGIN_MM, MARGIN_MM, MARGIN_MM, unit = "mm"))
@@ -139,42 +179,119 @@ core_use_realm <- core_use_realm %>%
 print(core_species %>% summarise(n_species = n(), across(all_of(use_order), ~ sum(.x, na.rm = TRUE))))
 print(core_use_realm %>% select(Usage, Realm, n_used, n_sp_core, pct_sp_core), n = Inf)
 
+# --- 4D core null model (S03) -------------------------------------------------
+
+# Same 4D test as in 03b (independent of the plane shown); threshold table saved by 03b
+core_4d_labels <- core_tpd %>%
+  filter(Space == CORE_4D_SPACE, abs(Quantile - CORE_4D_QUANT) < 1e-9) %>%
+  mutate(label = core_stats_label(Observed, SES, Padj)) %>%
+  { setNames(.$label, as.character(.$Usage)) }
+
+# --- Mean PC scores null model (S02) ------------------------------------------
+
+mean_pc <- mean_pc_null %>%
+  filter(Axis %in% AXIS_LABS) %>%
+  mutate(
+    Use   = factor(Use, levels = use_order),
+    Realm = factor(Realm, levels = c(realm_order, "World")),
+    Axis  = factor(Axis, levels = AXIS_LABS)
+  ) %>%
+  arrange(Axis, Use, Realm) %>%
+  mutate(across(c(Use, Realm, Axis), as.character))
+
+mean_pc_table <- mean_pc %>%
+  transmute(
+    Axis, Use, Realm,
+    n                         = `n used`,
+    `Observed mean`           = sprintf("%.2f", `Mean observed`),
+    `Expected mean [95% CI]`  = sprintf("%.2f [%.2f, %.2f]", `Mean null`, `Null CI 2.5%`, `Null CI 97.5%`),
+    SES                       = if_else(is.finite(SES), sprintf("%.1f", SES), NA_character_),
+    `P (BH)`                  = as.character(`P (BH)`)
+  )
+
+print(mean_pc_table, n = Inf, width = Inf)
+
+# Realms whose mean differs from the null model: triangle on the ridges
+mean_pc_flags <- mean_pc %>%
+  filter(Realm %in% realm_order, Direction %in% c("Higher than expected", "Lower than expected")) %>%
+  transmute(
+    use       = Use,
+    realm     = Realm,
+    axis      = Axis,
+    mean      = `Mean observed`,
+    tri_shape = if_else(Direction == "Higher than expected", 24L, 25L)
+  )
+
 # --- Figure -------------------------------------------------------------------
 
-## --- (a) Panels --------------------------------------------------------------
+## --- (a) Morphospaces --------------------------------------------------------
 
-lims <- get_shared_limits(contours_all %>% filter(Ecoregion %in% realm_order), PC_SET)
+lims <- get_centered_limits(contours_all %>% filter(Ecoregion %in% realm_order), PC_SET)
 
-panels <- purrr::imap(use_order, function(u, i) {
-  pct <- core_use$pct_core[core_use$Usage == u]
-
+panels_a <- purrr::imap(use_order, function(u, i) {
   plot_morphospace_core(core_obj, u, eco_palette, lims, CORE_STYLE) +
     labs(
-      title    = paste0(letters[i], "  ", u),
-      subtitle = sprintf("Core: %.1f%%", pct),
-      x        = if (i > 2) AXIS_LABS[1] else NULL,
-      y        = if (i %% 2 == 1) AXIS_LABS[2] else NULL
+      title   = u,
+      caption = core_4d_labels[[u]],
+      x       = AXIS_LABS[1],
+      y       = if (i == 1) AXIS_LABS[2] else NULL
     ) +
-    theme_fig
+    theme_morpho
 })
 
-## --- (b) Layout --------------------------------------------------------------
+legend_a <- plot_realm_legend(eco_palette, CORE_STYLE, text_pt = TEXT_PT)
 
-# First pass: fixed extent (titles, axes, margins) to size the panels 1:1
-build_fig <- function(panel_w_mm = NULL) {
-  layout <- if (is.null(panel_w_mm)) {
-    plot_layout(ncol = 2)
-  } else {
-    plot_layout(
-      ncol    = 2,
-      widths  = unit(panel_w_mm, "mm"),
-      heights = unit(panel_w_mm * diff(lims$ylim) / diff(lims$xlim), "mm")
-    )
-  }
-  wrap_plots(panels) + layout + fig_annotation
+## --- (b) Ridges --------------------------------------------------------------
+
+core_bands <- core_axis_intervals(core_obj$core, axis_names = c(x = AXIS_LABS[1], y = AXIS_LABS[2]))
+eco_order  <- c("World", realm_order)
+
+panels_b <- purrr::imap(use_order, function(u, i) {
+  plot_core_ridges_use(
+    scores_long$df_long, scores_long$world_long, u, AXIS_LABS, eco_order,
+    eco_palette, lims, core_bands, mean_pc_flags, RIDGE_STYLE, base_size = TEXT_PT
+  ) +
+    labs(x = "PC score") +
+    theme_ridges +
+    if (i < length(use_order)) theme(strip.text.y = element_blank()) else theme()
+})
+
+## --- (c) Layout --------------------------------------------------------------
+
+title_row <- function(txt) {
+  wrap_elements(full = grid::textGrob(
+    txt, x = 0, hjust = 0,
+    gp = grid::gpar(fontsize = TITLE_PT, fontface = "bold")
+  ))
 }
 
-panel_w_mm <- (FIG_WIDTH_MM - measure_fixed_extent(build_fig(), FIG_WIDTH_MM)$width_mm) / 2
+design <- "
+AAAAA
+BCDEF
+GGGGG
+HIJK#
+"
+
+# First pass: fixed extent (axes, captions, margins, legend) to size the panels 1:1
+build_fig <- function(panel_w_mm = NULL) {
+  layout <- if (is.null(panel_w_mm)) {
+    plot_layout(
+      design = design,
+      widths = unit(c(1, 1, 1, 1, LEGEND_MM), c(rep("null", 4), "mm"))
+    )
+  } else {
+    plot_layout(
+      design  = design,
+      widths  = unit(c(rep(panel_w_mm, 4), LEGEND_MM), "mm"),
+      heights = unit(c(TITLE_ROW_MM, panel_w_mm * diff(lims$ylim) / diff(lims$xlim),
+                       TITLE_ROW_MM, RIDGE_H_MM), "mm")
+    )
+  }
+  wrap_plots(c(list(title_row(TITLE_A)), panels_a, list(legend_a), list(title_row(TITLE_B)), panels_b)) +
+    layout + fig_annotation
+}
+
+panel_w_mm <- (FIG_WIDTH_MM - measure_fixed_extent(build_fig(), FIG_WIDTH_MM)$width_mm) / 4
 
 fig <- build_fig(panel_w_mm)
 
@@ -188,8 +305,9 @@ readr::write_csv(core_use, "output/morphospace_core_use_PC3PC4.csv")
 readr::write_csv(core_use_realm, "output/morphospace_core_use_realm_PC3PC4.csv")
 saveRDS(core_species, "output/morphospace_core_species_PC3PC4.rds")
 readr::write_csv(core_species, "output/morphospace_core_species_PC3PC4.csv", na = "")
+readr::write_csv(mean_pc_table, "output/morphospace_mean_PC_SES_PC3PC4.csv", na = "")
 
-out_dir <- "figures/X13_Core_PC34"
+out_dir <- "figures/FigS1"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 ggsave(file.path(out_dir, "Fig_Morphospace_Core_PC3PC4.pdf"), fig,

@@ -8,7 +8,7 @@ source("scripts/000_Function.R")
 # --- Data ---------------------------------------------------------------------
 
 contours_all <- readRDS("output/realm_contours_overlap.rds")      # 03a
-scores_long  <- readRDS("output/pca_scores_long_use_realm.rds")   # S01
+scores_long  <- readRDS("output/pca_scores_long_use_realm.rds")   # S02
 
 ## --- (a) Parameters ----------------------------------------------------------
 

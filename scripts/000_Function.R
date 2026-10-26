@@ -2337,6 +2337,63 @@ flag_in_core <- function(points_df, core_sf) {
   })
 }
 
+# --- TPD core -----------------------------------------------------------------
+
+# Species TPD cells on the 4D grid (c4) and projected on PC1 x PC2 (c2)
+tpd_species_cells <- function(tpd_trait) {
+  n_div <- length(unique(tpd_trait$data$evaluation_grid[, 1]))
+  lapply(tpd_trait$TPDs, function(m) {
+    i <- m[, "notZeroIndex"]
+    list(
+      c4 = i,
+      c2 = ((i - 1) %% n_div) + n_div * (((i - 1) %/% n_div) %% n_div) + 1,
+      p  = m[, "notZeroProb"]
+    )
+  })
+}
+
+# Smallest set of cells holding a share q of the probability
+tpd_hdr_cells <- function(p, cells, q) {
+  o  <- order(p, decreasing = TRUE)
+  cs <- cumsum(p[o]) / sum(p)
+  cells[o[seq_len(which(cs >= q - 1e-12)[1])]]
+}
+
+# TPDc of a species set (equal weights) -> quantile cells, named "<space> <quant>"
+tpd_realm_hdr <- function(species, sp_cells, quants) {
+  x <- sp_cells[species]
+  p <- unlist(lapply(x, `[[`, "p"), use.names = FALSE)
+
+  out <- list()
+  for (space in c("c4", "c2")) {
+    agg <- rowsum(p, unlist(lapply(x, `[[`, space), use.names = FALSE), reorder = FALSE)
+    for (qn in names(quants)) {
+      out[[paste(space, qn)]] <- tpd_hdr_cells(agg[, 1], as.integer(rownames(agg)), quants[[qn]])
+    }
+  }
+  out
+}
+
+# Core (% of the union) from one tpd_realm_hdr() output per realm
+tpd_core_pct <- function(hdr_list) {
+  keys <- names(hdr_list[[1]])
+  vapply(keys, function(k) {
+    s <- lapply(hdr_list, `[[`, k)
+    100 * length(Reduce(intersect, s)) / length(unique(unlist(s)))
+  }, numeric(1))
+}
+
+# pool: native species per realm; n_used: one named vector per use (n used species per realm)
+run_null_core_tpd <- function(pool, n_used, sp_cells, quants, B = 999, seed = 123) {
+  purrr::imap(n_used, function(n_r, u) {
+    message("TPD core null model | ", u, " | B = ", B)
+    set.seed(realm_seed_from_name(seed, u))
+    t(replicate(B, tpd_core_pct(purrr::imap(n_r, ~ tpd_realm_hdr(
+      sample(pool[[.y]], .x), sp_cells, quants
+    )))))
+  })
+}
+
 plot_morphospace_core <- function(core_obj, usage_name, palette, lims, style) {
   non_core <- core_obj$non_core %>%
     filter(Usage == usage_name) %>%
@@ -2392,6 +2449,91 @@ measure_fixed_extent <- function(plot, width_mm, height_mm = width_mm) {
     width_mm  = sum(grid::convertWidth(gt$widths, "mm", valueOnly = TRUE)),
     height_mm = sum(grid::convertHeight(gt$heights, "mm", valueOnly = TRUE))
   )
+}
+
+# --- Figures: common core + PC spectra ----------------------------------------
+
+# Square limits centred on 0, shared by both axes (a shifted morphospace stays shifted)
+get_centered_limits <- function(contours_all, pc_set_name, pad_frac = 0.05) {
+  dat <- contours_all %>% filter(PCset == pc_set_name)
+  m   <- max(abs(c(dat$x, dat$y)), na.rm = TRUE) * (1 + pad_frac)
+  list(xlim = c(-m, m), ylim = c(-m, m))
+}
+
+# 4D core test (S03) written under each morphospace (P adjusted with BH)
+core_stats_label <- function(pct, ses, padj) {
+  ses_txt <- ifelse(is.finite(ses), sprintf("%.1f", ses), "n.a.")
+  p_txt   <- ifelse(padj < 0.001, "P(BH) < 0.001", paste("P(BH) =", fmt_p(padj)))
+  sprintf("Core 4D = %.2f%%\nSES = %s   %s", pct, ses_txt, p_txt)
+}
+
+# Ridges of one use (rows = axes), x limits of the morphospace, dashed line on 0
+# and a small triangle at the right end of the ridges whose mean differs from the null model
+plot_core_ridges_use <- function(df_long_in, world_long_in, use_name, axis_levels, realm_levels,
+                                 palette, lims, core_bands, mean_ses, style, base_size = 6) {
+  p <- make_ridges(
+    df_long_in    %>% filter(use == use_name, axis %in% axis_levels),
+    world_long_in %>% filter(use == use_name, axis %in% axis_levels),
+    axis_levels, realm_levels, use_name, palette,
+    base_size = base_size, ridge_linewidth = style$ridge_linewidth,
+    world_linewidth = style$world_linewidth,
+    core_bands = core_bands %>% filter(use == use_name),
+    band_fill = style$band_fill, band_alpha = style$band_alpha
+  ) +
+    geom_vline(xintercept = 0, linetype = "dashed",
+               colour = style$zero_col, linewidth = style$zero_linewidth) +
+    scale_x_continuous(expand = expansion(0)) +
+    coord_cartesian(xlim = lims$xlim, clip = "off")
+
+  # Right end of each ridge as drawn (first ridge layer = realms; realm read from its fill),
+  # ignoring the thin tails below 5% of the ridge height
+  built  <- ggplot_build(p)
+  i_rdg  <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomDensityRidges"), logical(1)))[1]
+  ridge_end <- built$data[[i_rdg]] %>%
+    left_join(built$layout$layout %>% select(PANEL, axis), by = "PANEL") %>%
+    transmute(realm = names(palette)[match(fill, palette)], axis = as.character(axis), x, density) %>%
+    group_by(realm, axis) %>%
+    summarise(x_end = max(x[density >= 0.05 * max(density)]), .groups = "drop")
+
+  tri <- mean_ses %>%
+    filter(use == use_name, axis %in% axis_levels) %>%
+    left_join(ridge_end, by = c("realm", "axis")) %>%
+    mutate(
+      x_tri = pmin(x_end + style$tri_dx, lims$xlim[2] + style$tri_dx),
+      use   = factor(use, levels = use_name),
+      axis  = factor(axis, levels = axis_levels),
+      realm = factor(realm, levels = realm_levels)
+    )
+
+  p +
+    geom_point(
+      data = tri,
+      aes(x = x_tri, y = fct_rev(realm), fill = realm, shape = tri_shape),
+      position = position_nudge(y = style$tri_nudge),
+      size = style$tri_size, stroke = style$tri_stroke, colour = style$tri_col,
+      inherit.aes = FALSE
+    ) +
+    scale_shape_identity()
+}
+
+# Realm colours (contour lines) + common core, drawn as a compact key column
+plot_realm_legend <- function(palette, core_style, text_pt = 6, line_len = 0.5,
+                              linewidth = 0.5, key_size = 2, gap = 1.4, pad = 4) {
+  n     <- length(palette)
+  lines <- tibble(label = names(palette), y = -seq_len(n), colour = unname(palette))
+  core  <- tibble(label = "Common core", y = -(n + gap))
+
+  ggplot() +
+    geom_segment(data = lines, aes(x = 0, xend = line_len, y = y, yend = y, colour = I(colour)),
+                 linewidth = linewidth) +
+    geom_point(data = core, aes(x = line_len / 2, y = y), shape = 22, size = key_size, stroke = 0.3,
+               fill = core_style$core_fill, colour = core_style$core_col) +
+    geom_text(data = bind_rows(lines, core), aes(x = line_len + 0.3, y = y, label = label),
+              hjust = 0, size = text_pt / .pt, colour = "grey20") +
+    # pad: empty rows split above and below to keep the keys close together
+    coord_cartesian(xlim = c(0, 5), ylim = c(-(n + gap) - 0.5 - pad / 2, -0.5 + pad / 2),
+                    expand = FALSE, clip = "off") +
+    theme_void()
 }
 
 # --- Figures: uniqueness ------------------------------------------------------

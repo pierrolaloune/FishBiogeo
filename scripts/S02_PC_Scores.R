@@ -1,4 +1,4 @@
-# --- S01_PC_Scores ------------------------------------------------------------
+# --- S02_PC_Scores ------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -585,7 +585,7 @@ readr::write_csv(pairwise_uses_table,   "output/mean_PC_pairwise_uses.csv", na =
 readr::write_csv(realm_vs_rest_table,   "output/mean_PC_realm_vs_rest.csv", na = "")
 readr::write_csv(null_mean_table,       "output/mean_PC_null_model.csv", na = "")
 
-out_dir <- "figures/FigS1"
+out_dir <- "figures/FigS2"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 ggsave(file.path(out_dir, "curve_proba.png"), p2_PC12, width = 12, height = 6, dpi = 300, bg = "white")
