@@ -36,10 +36,9 @@ realms_file <- "dataPrepared/realms_dissolved.rds"
 
 bar_width <- 0.6
 label_sz  <- 2.6
-ses_offset <- 0.17
 
 fig_w   <- 12
-ses_h   <- 3.2
+ses_h   <- 2.6
 title_h <- 0.25
 
 ## --- (b) Filter --------------------------------------------------------------
@@ -252,61 +251,49 @@ for (i in seq_len(nrow(anchors))) {
 
 ## --- (e) SES panels ----------------------------------------------------------
 
-realm_y    <- setNames(rev(seq_along(eco_palette)), names(eco_palette))
-metric_y   <- c(realm_y + ses_offset, realm_y - ses_offset)
-metric_lab <- rep(c("Uni", "Glob"), each = length(realm_y))
-realm_sep  <- tibble(Realm = factor(names(realm_y), levels = names(eco_palette)),
-                     y = realm_y - 0.5)
+plot_ses <- function(df, shape = 21) {
+  df <- df %>%
+    mutate(
+      Significant = null_significant(Padj),
+      Realm       = factor(Realm, levels = rev(names(eco_palette))),
+      Usage       = factor(Usage, levels = use_order),
+      point_fill  = if_else(Significant, as.character(Realm), NA_character_)
+    )
 
-ses_long <- bind_rows(
-  ses_table %>% transmute(Realm, Usage, metric = "unique", SES = SES_unique, Padj = Padj_unique),
-  ses_table %>% transmute(Realm, Usage, metric = "glob",   SES = SES_FRic,   Padj = Padj_FRic)
-) %>%
-  mutate(
-    Significant = null_significant(Padj),
-    y_pos       = realm_y[Realm] + if_else(metric == "unique", ses_offset, -ses_offset),
-    Realm       = factor(Realm, levels = names(eco_palette)),
-    Usage       = factor(Usage, levels = use_order),
-    point_fill  = if_else(Significant, as.character(Realm), NA_character_),
-    point_shape = if_else(metric == "glob", 22, 21)
-  )
+  ggplot(df, aes(x = SES, y = Realm, color = Realm)) +
+    geom_vline(xintercept = 0, color = "grey60", linewidth = 0.3) +
+    geom_segment(aes(x = 0, xend = SES, yend = Realm), color = col_stem,
+                 linewidth = 0.35, lineend = "round", na.rm = TRUE) +
+    geom_point(aes(fill = point_fill), shape = shape, size = 2.2, stroke = 0.8) +
+    facet_grid(. ~ Usage, scales = "fixed") +
+    scale_color_manual(values = eco_dark, drop = FALSE) +
+    scale_fill_manual(values = eco_palette, na.value = "white", drop = FALSE, guide = "none") +
+    labs(x = "SES", y = NULL) +
+    theme_minimal(base_size = 14) +
+    theme(
+      legend.position = "none",
+      panel.grid      = element_blank(),
+      strip.text      = element_text(face = "bold"),
+      panel.spacing   = unit(2, "lines")
+    )
+}
 
-p_ses <- ggplot(ses_long, aes(x = SES, y = y_pos, color = Realm)) +
-  geom_hline(data = realm_sep, aes(yintercept = y, color = Realm),
-             linewidth = 0.2, alpha = 0.35) +
-  geom_vline(xintercept = 0, color = "grey60", linewidth = 0.3) +
-  geom_segment(aes(x = 0, xend = SES, yend = y_pos), color = col_stem,
-               linewidth = 0.35, lineend = "round", na.rm = TRUE) +
-  geom_point(aes(fill = point_fill, shape = point_shape), size = 2.2, stroke = 0.8) +
-  facet_grid(. ~ Usage, scales = "fixed") +
-  scale_y_continuous(
-    breaks = realm_y, labels = names(realm_y),
-    expand = expansion(add = c(0, 0.5)),
-    sec.axis = dup_axis(breaks = metric_y, labels = metric_lab, name = NULL)
-  ) +
-  scale_color_manual(values = eco_dark, drop = FALSE) +
-  scale_fill_manual(values = eco_palette, na.value = "white", drop = FALSE, guide = "none") +
-  scale_shape_identity() +
-  labs(x = "SES", y = NULL) +
-  theme_minimal(base_size = 14) +
-  theme(
-    legend.position   = "none",
-    panel.grid        = element_blank(),
-    strip.text        = element_text(face = "bold"),
-    axis.text.y.right = element_text(size = 10, color = "grey40"),
-    panel.spacing     = unit(2, "lines")
-  )
+p_ses_glob <- plot_ses(ses_table %>% transmute(Realm, Usage, SES = SES_FRic, Padj = Padj_FRic),
+                       shape = 22)
+p_ses_uni  <- plot_ses(ses_table %>% transmute(Realm, Usage, SES = SES_unique, Padj = Padj_unique))
 
 ## --- (f) Composite -----------------------------------------------------------
 
 map_h <- fig_w * diff(y_lim) / diff(x_lim)
-fig_h <- map_h + ses_h + 2 * title_h
+fig_h <- map_h + 2 * ses_h + 3 * title_h
 
 title_a <- panel_title("a  Morphological richness and uniqueness of the freshwater fish used in each realm")
-title_b <- panel_title("b  SES of unique and global FRic for each realm and use")
+title_b <- panel_title("b  Morphological richness of the freshwater fish used in each realm")
+title_c <- panel_title("c  Morphological uniqueness of the freshwater fish used in each realm")
 
-p_final <- title_a / wrap_elements(full = p_map_panels) / title_b / p_ses +
-  plot_layout(heights = c(title_h, map_h, title_h, ses_h))
+p_final <- title_a / wrap_elements(full = p_map_panels) /
+  title_b / p_ses_glob / title_c / p_ses_uni +
+  plot_layout(heights = c(title_h, map_h, title_h, ses_h, title_h, ses_h))
 
 # --- Save ---------------------------------------------------------------------
 
