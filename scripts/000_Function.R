@@ -2282,6 +2282,51 @@ compute_morphospace_core <- function(contours_all, pc_set_name, usage_levels, re
   out
 }
 
+# Core area (% of the union) from one contour data frame per realm; NA if a contour is missing
+core_pct_from_contours <- function(ctr_list) {
+  if (any(vapply(ctr_list, is.null, logical(1)))) return(NA_real_)
+  geoms <- purrr::map(ctr_list, contours_to_sf)
+  if (any(vapply(geoms, is.null, logical(1)))) return(NA_real_)
+
+  core      <- polygons_only(Reduce(sf::st_intersection, geoms))
+  union_all <- polygons_only(Reduce(sf::st_union, geoms))
+  100 * as.numeric(sf::st_area(core)) / as.numeric(sf::st_area(union_all))
+}
+
+# 95% contour of n_draw species drawn at random among all species of pca_sub (used or not)
+random_realm_contour <- function(pca_sub, n_draw, PCs, n_divisions = 200,
+                                 threshold = 0.999, quant_level = 0.95) {
+  sp <- rownames(pca_sub$pca_object$scores)
+  pca_sub$uses <- data.frame(random = as.integer(sp %in% sample(sp, n_draw)), row.names = sp)
+  built <- build_funspace_with_n(pca_sub, "random", PCs, n_divisions, threshold)
+  extract_contour_df(built$fs, quant_level)
+}
+
+# pca_realm: one PCA object per realm (all native species);
+# n_used: one named vector per use (n used species per realm)
+run_null_core <- function(pca_realm, n_used, PCs, B = 999, seed = 123,
+                          n_divisions = 200, threshold = 0.999, quant_level = 0.95,
+                          n_cores = NULL, reserve_cores = 2L) {
+  n_workers <- get_n_cores_minus2(n_cores = n_cores, reserve = reserve_cores)
+
+  old_plan <- future::plan()
+  on.exit(future::plan(old_plan), add = TRUE)
+  future::plan(future::multisession, workers = n_workers)
+
+  purrr::imap_dfr(n_used, function(n_r, u) {
+    message("Core null model | ", u, " | workers = ", n_workers, " | B = ", B)
+
+    null_vals <- furrr::future_map_dbl(seq_len(B), function(b) {
+      ctr_list <- purrr::map(names(n_r), ~ random_realm_contour(
+        pca_realm[[.x]], n_r[[.x]], PCs, n_divisions, threshold, quant_level
+      ))
+      core_pct_from_contours(ctr_list)
+    }, .options = furrr::furrr_options(seed = realm_seed_from_name(seed, u)))
+
+    tibble::tibble(Usage = u, null_vals = list(null_vals))
+  })
+}
+
 flag_in_core <- function(points_df, core_sf) {
   # points_df: one row per Usage x point (x, y); in_core = inside the core of its use
   purrr::map_dfr(names(core_sf), function(u) {

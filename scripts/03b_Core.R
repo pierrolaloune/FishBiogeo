@@ -19,6 +19,14 @@ realm_order <- names(eco_palette)
 PC_SET      <- "PC1PC2"
 PC_AXES     <- c(1, 2)   # axes of PC_SET
 
+# Null model: contour settings as in 03a
+N_DIVISIONS     <- 200
+BUILD_THRESHOLD <- 0.999
+QUANT_LEVEL     <- 0.95
+N_REPS_CORE     <- 999L
+SEED_CORE       <- 123L
+CORE_NULL_FILE  <- "output/morphospace_core_null_B999.rds"
+
 FIG_WIDTH_MM <- 183
 MARGIN_MM    <- 2
 SPACING_MM   <- 4
@@ -136,6 +144,70 @@ core_use_realm <- core_use_realm %>%
 print(core_species %>% summarise(n_species = n(), across(all_of(use_order), ~ sum(.x, na.rm = TRUE))))
 print(core_use_realm %>% select(Usage, Realm, n_used, n_sp_core, pct_sp_core), n = Inf)
 
+# --- Null model ---------------------------------------------------------------
+
+## --- (a) Random cores --------------------------------------------------------
+
+# In each realm, the n species used for a use are drawn at random among all native
+# species of that realm (used or not); contours and core are rebuilt as in 03a.
+if (!file.exists(CORE_NULL_FILE)) {
+  realms_core <- as.character(unique(core_use_realm$Realm))
+
+  pca_realm <- purrr::map(setNames(realms_core, realms_core), function(r) {
+    subset_pca_to_ecoregion(flip_pc1(read_pca_eco(r)), r, rename(species_realm, Ecoregion = Realm))
+  })
+
+  n_used_use <- core_use_realm %>%
+    { split(setNames(.$n_used, as.character(.$Realm)), .$Usage) }
+
+  core_null <- run_null_core(
+    pca_realm, n_used_use, PC_AXES,
+    B           = N_REPS_CORE,
+    seed        = SEED_CORE,
+    n_divisions = N_DIVISIONS,
+    threshold   = BUILD_THRESHOLD,
+    quant_level = QUANT_LEVEL
+  )
+  saveRDS(core_null, CORE_NULL_FILE)
+}
+
+core_null <- readRDS(CORE_NULL_FILE)
+
+## --- (b) SES -----------------------------------------------------------------
+
+core_use_null <- core_use %>%
+  left_join(core_null %>% mutate(Usage = factor(Usage, levels = use_order)), by = "Usage") %>%
+  mutate(
+    stats           = purrr::map2(pct_core, null_vals, perm_stats),
+    null_mean_core  = purrr::map_dbl(stats, "MeanRd"),
+    null_CI025_core = purrr::map_dbl(stats, "CI025Rd"),
+    null_CI975_core = purrr::map_dbl(stats, "CI975Rd"),
+    SES_core        = purrr::map_dbl(stats, "SES"),
+    P_core          = purrr::map_dbl(stats, "Pval"),
+    Nreps           = purrr::map_int(stats, "Nreps")
+  ) %>%
+  select(-null_vals, -stats) %>%
+  mutate(
+    Padj_core = null_padj(P_core),
+    dir_core  = null_direction(SES_core, Padj_core)
+  )
+
+## --- (c) Table ---------------------------------------------------------------
+
+core_null_table <- core_use_null %>%
+  transmute(
+    Use             = as.character(Usage),
+    `Observed (%)`  = round(pct_core, 1),
+    `Null mean (%)` = round(null_mean_core, 1),
+    `Null 95% CI`   = sprintf("%.1f - %.1f", null_CI025_core, null_CI975_core),
+    SES             = round(SES_core, 2),
+    P               = fmt_p(P_core),
+    `P (BH)`        = fmt_p(Padj_core),
+    Direction       = dir_core
+  )
+
+print(core_null_table)
+
 # --- Figure -------------------------------------------------------------------
 
 ## --- (a) Panels --------------------------------------------------------------
@@ -185,6 +257,8 @@ readr::write_csv(core_use, "output/morphospace_core_use.csv")
 readr::write_csv(core_use_realm, "output/morphospace_core_use_realm.csv")
 saveRDS(core_species, "output/morphospace_core_species.rds")
 readr::write_csv(core_species, "output/morphospace_core_species.csv", na = "")
+saveRDS(core_use_null, "output/morphospace_core_null.rds")
+readr::write_csv(core_null_table, "output/morphospace_core_null_table.csv", na = "")
 
 out_dir <- "figures/Fig2"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
