@@ -55,8 +55,8 @@ CORE_STYLE <- list(
 RIDGE_STYLE <- list(
   ridge_linewidth = 0.2,
   world_linewidth = 0.25,
-  band_fill       = "grey85",
-  band_alpha      = 0.35,
+  band_fill       = "grey75",
+  band_alpha      = 0.55,
   zero_col        = "grey35",
   zero_linewidth  = 0.25,
   tri_size        = 0.8,
