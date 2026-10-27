@@ -838,6 +838,9 @@ run_null_FRic_by_realm <- function(TPDc_by_eco, TPDsp, B = 999, seed = 123) {
                      FRic_SES = SES_FRic, FRic_p = Pval, Nreps)
 }
 
+# Species used for u are pooled across realms and randomly reassigned to
+# realms (same number per realm): uniqueness expected if every realm drew on
+# the same worldwide set of used morphologies.
 null_unique_one_usage <- function(u, eco_usage, sp_global_u, realms_present,
                                   sp_indices, n_reps = 999, seed = 123) {
   n_sp_realm <- purrr::map_int(realms_present, function(n) {
@@ -869,6 +872,41 @@ null_unique_one_usage <- function(u, eco_usage, sp_global_u, realms_present,
     null_sd   = apply(null_mat, 1, sd, na.rm = TRUE),
     null_vals = purrr::map(realms_present, ~ null_mat[.x, ])
   )
+}
+
+# Uniqueness against the whole fauna of the other realms: share of the cells
+# filled by the used species of realm n that no native species (used or not)
+# of any other realm occupies. Null: same number of species drawn from realm
+# n's own pool; the reference (other realms' fauna) is independent of use.
+null_unique_vs_fauna <- function(u, eco_usage, realm_pools, sp_indices,
+                                 n_reps = 999, seed = 123) {
+  realms_present <- intersect(names(realm_pools), unique(eco_usage$Ecoregion[eco_usage$Usage == u]))
+  cells_fauna    <- purrr::map(realm_pools, ~ unique(unlist(sp_indices[.x], use.names = FALSE)))
+
+  share_unique <- function(sp, cells_other) {
+    cells_n <- unique(unlist(sp_indices[sp], use.names = FALSE))
+    100 * length(setdiff(cells_n, cells_other)) / length(cells_n)
+  }
+
+  purrr::map_dfr(realms_present, function(n) {
+    sp_used     <- unique(eco_usage$Species[eco_usage$Usage == u & eco_usage$Ecoregion == n])
+    cells_other <- unique(unlist(cells_fauna[setdiff(names(realm_pools), n)], use.names = FALSE))
+
+    set.seed(realm_seed_from_name(seed, paste0(u, "_", n, "_fauna")))
+    null_vals <- vapply(
+      seq_len(n_reps),
+      function(b) share_unique(sample(realm_pools[[n]], length(sp_used), replace = FALSE), cells_other),
+      numeric(1)
+    )
+
+    perm_stats(obs = share_unique(sp_used, cells_other), rand = null_vals) %>%
+      dplyr::transmute(
+        Realm = n, Usage = u, n_sp = length(sp_used), n_pool = length(realm_pools[[n]]),
+        pct_unique_fauna = Observed, null_mean_fauna = MeanRd,
+        null_CI025_fauna = CI025Rd, null_CI975_fauna = CI975Rd,
+        SES_fauna = SES, P_fauna = Pval
+      )
+  })
 }
 
 null_fric_global_pool <- function(eco_usage, use_order, realms, sp_indices, cell_volume,
@@ -2646,6 +2684,45 @@ panel_title <- function(txt) {
     theme(
       plot.title  = element_text(family = "Arial", face = "bold", size = 10, hjust = 0),
       plot.margin = margin(2, 2, 2, 2)
+    )
+}
+
+# SES lollipops per realm x use; one symbol per null model (df$Model), the
+# models of a realm offset vertically. Filled symbol = BH-adjusted P < 0.05.
+plot_ses_models <- function(df, palette, palette_dark, use_order,
+                            shapes = c(Global = 21, Realm = 22),
+                            offset = 0.18, col_stem = "grey75") {
+  realm_lv <- rev(names(palette))
+  models   <- intersect(names(shapes), unique(df$Model))
+
+  df <- df %>%
+    mutate(
+      Significant = null_significant(Padj),
+      point_fill  = if_else(Significant, as.character(Realm), NA_character_),
+      y           = match(as.character(Realm), realm_lv) +
+                      offset * (length(models) + 1 - 2 * match(Model, models)),
+      Realm       = factor(Realm, levels = realm_lv),
+      Usage       = factor(Usage, levels = use_order)
+    )
+
+  ggplot(df, aes(x = SES, y = y, color = Realm, shape = Model)) +
+    geom_vline(xintercept = 0, color = "grey60", linewidth = 0.3) +
+    geom_segment(aes(x = 0, xend = SES, yend = y), color = col_stem,
+                 linewidth = 0.35, lineend = "round", na.rm = TRUE) +
+    geom_point(aes(fill = point_fill), size = 2.2, stroke = 0.8, na.rm = TRUE) +
+    facet_grid(. ~ Usage, scales = "fixed") +
+    scale_y_continuous(breaks = seq_along(realm_lv), labels = realm_lv,
+                       expand = expansion(add = 0.5)) +
+    scale_shape_manual(values = shapes) +
+    scale_color_manual(values = palette_dark, drop = FALSE) +
+    scale_fill_manual(values = palette, na.value = "white", drop = FALSE, guide = "none") +
+    labs(x = "SES", y = NULL) +
+    theme_minimal(base_size = 14) +
+    theme(
+      legend.position = "none",
+      panel.grid      = element_blank(),
+      strip.text      = element_text(face = "bold"),
+      panel.spacing   = unit(2, "lines")
     )
 }
 

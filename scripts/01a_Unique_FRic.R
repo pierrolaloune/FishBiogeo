@@ -26,9 +26,8 @@ realm_order <- c(
 )
 usage_order <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish", "All uses")
 
-N_REPS     <- 999
-SEED       <- 123
-col_shared <- "grey88"
+N_REPS <- 999
+SEED   <- 123
 
 ## --- (b) Filter --------------------------------------------------------------
 
@@ -101,6 +100,15 @@ realm_usage_uniqueness <- purrr::map_dfr(usage_order, function(u) {
 
 sp_indices <- extract_species_cells(tpd_trait)$indices
 
+# Realm's own species pool: all native species of the realm (used or not) with a TPD
+realm_pools <- GloBasinFish_filtered %>%
+  distinct(Ecoregion, Species) %>%
+  filter(Ecoregion %in% realm_order, Species %in% names(tpd_trait$TPDs)) %>%
+  group_by(Ecoregion) %>%
+  summarise(pool = list(unique(Species)), .groups = "drop") %>%
+  { setNames(.$pool, .$Ecoregion) }
+
+# Worldwide pool of the species used for each use (null Uni)
 pool_lookup_usage <- eco_usage %>%
   distinct(Usage, Species) %>%
   group_by(Usage) %>%
@@ -150,7 +158,25 @@ realm_usage_uniqueness <- realm_usage_uniqueness %>%
     Padj_unique = round(Padj_unique, 4)
   )
 
-## --- (c) Unique species ------------------------------------------------------
+## --- (c) Uniqueness vs the other realms' whole fauna -------------------------
+
+uniqueness_fauna <- purrr::map_dfr(usage_order, ~ null_unique_vs_fauna(
+  u = .x, eco_usage = eco_usage, realm_pools = realm_pools,
+  sp_indices = sp_indices, n_reps = N_REPS, seed = SEED
+)) %>%
+  mutate(
+    Realm = factor(Realm, levels = realm_order),
+    Usage = factor(Usage, levels = usage_order)
+  ) %>%
+  # BH family: the four uses of Fig. 1 together, "All uses" apart
+  group_by(fdr_family = Usage == "All uses") %>%
+  mutate(Padj_fauna = null_padj(P_fauna)) %>%
+  ungroup() %>%
+  select(-fdr_family) %>%
+  mutate(dir_fauna = null_direction(SES_fauna, Padj_fauna)) %>%
+  arrange(Usage, Realm)
+
+## --- (d) Unique species ------------------------------------------------------
 
 # Species occupying >= 1 cell of its realm's unique functional space, per usage
 unique_species_long <- purrr::map_dfr(usage_order, function(u) {
@@ -180,38 +206,55 @@ unique_species_realm <- unique_species_long %>%
   mutate(Realm = factor(Realm, levels = realm_order)) %>%
   arrange(Realm, Species)
 
-# --- Figure -------------------------------------------------------------------
+# --- Summaries ----------------------------------------------------------------
 
-## --- (a) Unique FRic per use -------------------------------------------------
+## --- (a) Observed vs null ----------------------------------------------------
 
-uniqueness_plots <- purrr::map(usage_order, ~ plot_usage_uniqueness(realm_usage_uniqueness, .x,
-                                                                    eco_palette, col_shared))
-names(uniqueness_plots) <- usage_order
-
-## --- (b) SES -----------------------------------------------------------------
-
-ses_long <- realm_usage_uniqueness %>%
+null_long <- realm_usage_uniqueness %>%
   filter(Usage != "All uses") %>%
-  select(Realm, Usage, SES_unique, Padj_unique) %>%
   mutate(
-    Significant = null_significant(Padj_unique),
-    Realm = factor(as.character(Realm), levels = rev(names(eco_palette))),
-    point_fill = if_else(Significant, as.character(Realm), NA_character_)
+    Above = pct_unique_realm > null_CI975_unique,
+    Realm = factor(as.character(Realm), levels = rev(names(eco_palette)))
   )
 
-p_ses <- ggplot(ses_long, aes(x = SES_unique, y = Realm, color = Realm)) +
-  geom_vline(xintercept = 0, color = "grey85", linewidth = 0.3) +
-  geom_point(aes(fill = point_fill), shape = 21, size = 2.2, stroke = 0.8) +
-  facet_wrap(~ Usage, nrow = 1) +
-  scale_color_manual(values = eco_palette, drop = FALSE) +
-  scale_fill_manual(values = eco_palette, na.value = "white", drop = FALSE, guide = "none") +
-  labs(x = "SES", y = NULL) +
-  theme_minimal(base_size = 12) +
-  theme(
-    legend.position = "none",
-    panel.grid.minor = element_blank(),
-    strip.text = element_text(face = "bold"),
-    panel.spacing = unit(0.9, "lines")
+# Headline count for the text: realm x use combinations above the null 95% CI
+null_summary <- null_long %>%
+  summarise(
+    n_combos      = n(),
+    n_above_mean  = sum(pct_unique_realm > null_mean_unique, na.rm = TRUE),
+    n_above_CI    = sum(Above, na.rm = TRUE),
+    n_signif_high = sum(dir_unique == "Higher than random", na.rm = TRUE)
+  )
+print(null_summary)
+
+## --- (b) Observed vs null, other realms' whole fauna -------------------------
+
+null_fauna_long <- uniqueness_fauna %>%
+  filter(Usage != "All uses") %>%
+  mutate(Realm = factor(as.character(Realm), levels = rev(names(eco_palette))))
+
+null_fauna_summary <- null_fauna_long %>%
+  summarise(
+    n_combos      = n(),
+    n_above_mean  = sum(pct_unique_fauna > null_mean_fauna, na.rm = TRUE),
+    n_above_CI    = sum(pct_unique_fauna > null_CI975_fauna, na.rm = TRUE),
+    n_signif_high = sum(dir_fauna == "Higher than random", na.rm = TRUE),
+    n_signif_low  = sum(dir_fauna == "Lower than random", na.rm = TRUE)
+  )
+print(null_fauna_summary)
+
+fric_uni_fauna_table <- uniqueness_fauna %>%
+  transmute(
+    Use             = as.character(Usage),
+    Realm           = as.character(Realm),
+    `n sp`          = n_sp,
+    `Pool size`     = n_pool,
+    `Observed (%)`  = round(pct_unique_fauna, 1),
+    `Null mean (%)` = round(null_mean_fauna, 1),
+    `Null 95% CI`   = sprintf("%.1f - %.1f", null_CI025_fauna, null_CI975_fauna),
+    SES             = round(SES_fauna, 2),
+    P               = fmt_p(P_fauna),
+    `P (BH)`        = fmt_p(Padj_fauna)
   )
 
 ## --- (c) Table ---------------------------------------------------------------
@@ -222,6 +265,7 @@ fric_uni_table <- realm_usage_uniqueness %>%
     Use             = as.character(Usage),
     Realm           = as.character(Realm),
     `n sp`          = n_sp,
+    `Pool size`     = lengths(pool_lookup_usage[as.character(Usage)]),
     `Observed (%)`  = round(pct_unique_realm, 1),
     `Null mean (%)` = round(null_mean_unique, 1),
     `Null 95% CI`   = sprintf("%.1f - %.1f", null_CI025_unique, null_CI975_unique),
@@ -237,20 +281,10 @@ saveRDS(realm_usage_uniqueness, "output/realm_usage_uniqueness.rds")
 write.csv(realm_usage_uniqueness, "output/realm_usage_uniqueness.csv", row.names = FALSE)
 saveRDS(unique_species_realm, "output/unique_species_realm.rds")
 write.csv(unique_species_realm, "output/unique_species_realm.csv", row.names = FALSE)
-
-out_dir <- "figures/Fig1"
-dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
-
-for (u in usage_order) {
-  u_id <- gsub("[^A-Za-z0-9]+", "_", u)
-  ggsave(file.path(out_dir, paste0("FD_unique_", u_id, ".png")), uniqueness_plots[[u]],
-         width = 7.5, height = 5, dpi = 300, bg = "white")
-  ggsave(file.path(out_dir, paste0("FD_unique_", u_id, ".pdf")), uniqueness_plots[[u]],
-         width = 7.5, height = 5, bg = "white")
-}
-
-ggsave(file.path(out_dir, "FD_unique_SES.png"), p_ses, width = 180, height = 45, units = "mm", dpi = 300, bg = "white")
-ggsave(file.path(out_dir, "FD_unique_SES.pdf"), p_ses, width = 180, height = 55, units = "mm", bg = "white")
+readr::write_csv(null_summary, "output/realm_usage_uniqueness_null_summary.csv")
+readr::write_csv(fric_uni_fauna_table, "output/realm_usage_fric_uni_fauna_table.csv", na = "")
+readr::write_csv(null_fauna_summary, "output/realm_usage_uniqueness_fauna_null_summary.csv")
+saveRDS(uniqueness_fauna, "output/realm_usage_uniqueness_fauna.rds")
 
 # --- Session ------------------------------------------------------------------
 

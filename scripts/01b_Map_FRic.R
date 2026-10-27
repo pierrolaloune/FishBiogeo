@@ -14,8 +14,6 @@ tpd_trait <- readRDS("dataPrepared/tpd_trait.rds")
 GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds") %>%
   select(-Bait)
 
-realm_usage_uniqueness <- readRDS("output/realm_usage_uniqueness.rds")
-
 ## --- (a) Parameters ----------------------------------------------------------
 
 use_order     <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
@@ -71,8 +69,9 @@ td_realm_usage <- eco_usage %>%
   summarise(n_sp = n_distinct(Species), .groups = "drop") %>%
   mutate(pct_TD = 100 * n_sp / n_global)
 
-# --- Global FRic null model ---------------------------------------------------
+# --- FRic null model, global scale --------------------------------------------
 
+# Same number of species drawn from the worldwide pool of species used for the use
 sp_indices  <- extract_species_cells(tpd_trait)$indices
 cell_volume <- tpd_trait$data$cell_volume
 
@@ -83,6 +82,56 @@ null_fric_global <- null_fric_global_pool(
   # BH family: the four uses of Fig. 1 together, "All uses" apart
   group_by(fdr_family = Usage == "All uses") %>%
   mutate(Padj_FRic = null_padj(P_FRic)) %>%
+  ungroup() %>%
+  select(-fdr_family)
+
+# --- Uniqueness null model (Uni) ----------------------------------------------
+
+# Same number of species drawn from the worldwide pool of species used for the
+# use, i.e. uniqueness expected by chance given the number of species per realm
+# (same function and seed as script 01a)
+pool_lookup_usage <- eco_usage %>%
+  distinct(Usage, Species) %>%
+  group_by(Usage) %>%
+  summarise(pool = list(unique(Species)), .groups = "drop") %>%
+  { setNames(.$pool, .$Usage) }
+
+realm_usage_uniqueness <- purrr::map_dfr(use_order_all, function(u) {
+  realms_present <- eco_usage %>%
+    filter(Usage == u) %>% pull(Ecoregion) %>% unique() %>% intersect(names(eco_palette))
+
+  sp_realm <- purrr::map(realms_present, ~ unique(eco_usage$Species[eco_usage$Usage == u & eco_usage$Ecoregion == .x]))
+  names(sp_realm) <- realms_present
+  cells_realm <- purrr::map(sp_realm, ~ unique(unlist(sp_indices[.x], use.names = FALSE)))
+  n_cells_global <- length(unique(unlist(sp_indices[pool_lookup_usage[[u]]], use.names = FALSE)))
+
+  null_u <- null_unique_one_usage(
+    u = u, eco_usage = eco_usage, sp_global_u = pool_lookup_usage[[u]],
+    realms_present = realms_present, sp_indices = sp_indices,
+    n_reps = n_reps, seed = seed_fric
+  )
+
+  purrr::map_dfr(realms_present, function(n) {
+    cells_other <- unique(unlist(cells_realm[setdiff(realms_present, n)], use.names = FALSE))
+    n_unique    <- length(setdiff(cells_realm[[n]], cells_other))
+
+    perm_stats(100 * n_unique / length(cells_realm[[n]]), null_u$null_vals[[match(n, null_u$Realm)]]) %>%
+      transmute(
+        Realm = n, Usage = u, n_sp = length(sp_realm[[n]]),
+        pct_total         = 100 * length(cells_realm[[n]]) / n_cells_global,
+        pct_unique        = 100 * n_unique / n_cells_global,
+        pct_unique_realm  = Observed,
+        null_mean_unique  = MeanRd,
+        null_CI025_unique = CI025Rd,
+        null_CI975_unique = CI975Rd,
+        SES_unique        = SES,
+        P_unique          = Pval
+      )
+  })
+}) %>%
+  # BH family: the four uses of Fig. 1 together, "All uses" apart
+  group_by(fdr_family = Usage == "All uses") %>%
+  mutate(Padj_unique = null_padj(P_unique)) %>%
   ungroup() %>%
   select(-fdr_family)
 
@@ -251,36 +300,15 @@ for (i in seq_len(nrow(anchors))) {
 
 ## --- (e) SES panels ----------------------------------------------------------
 
-plot_ses <- function(df, shape = 21) {
-  df <- df %>%
-    mutate(
-      Significant = null_significant(Padj),
-      Realm       = factor(Realm, levels = rev(names(eco_palette))),
-      Usage       = factor(Usage, levels = use_order),
-      point_fill  = if_else(Significant, as.character(Realm), NA_character_)
-    )
-
-  ggplot(df, aes(x = SES, y = Realm, color = Realm)) +
-    geom_vline(xintercept = 0, color = "grey60", linewidth = 0.3) +
-    geom_segment(aes(x = 0, xend = SES, yend = Realm), color = col_stem,
-                 linewidth = 0.35, lineend = "round", na.rm = TRUE) +
-    geom_point(aes(fill = point_fill), shape = shape, size = 2.2, stroke = 0.8) +
-    facet_grid(. ~ Usage, scales = "fixed") +
-    scale_color_manual(values = eco_dark, drop = FALSE) +
-    scale_fill_manual(values = eco_palette, na.value = "white", drop = FALSE, guide = "none") +
-    labs(x = "SES", y = NULL) +
-    theme_minimal(base_size = 14) +
-    theme(
-      legend.position = "none",
-      panel.grid      = element_blank(),
-      strip.text      = element_text(face = "bold"),
-      panel.spacing   = unit(2, "lines")
-    )
-}
-
-p_ses_glob <- plot_ses(ses_table %>% transmute(Realm, Usage, SES = SES_FRic, Padj = Padj_FRic),
-                       shape = 22)
-p_ses_uni  <- plot_ses(ses_table %>% transmute(Realm, Usage, SES = SES_unique, Padj = Padj_unique))
+# FRic = squares, uniqueness = circles
+p_ses_glob <- plot_ses_models(
+  ses_table %>% transmute(Realm, Usage, Model = "Global", SES = SES_FRic, Padj = Padj_FRic),
+  eco_palette, eco_dark, use_order, shapes = c(Global = 22), col_stem = col_stem
+)
+p_ses_uni  <- plot_ses_models(
+  ses_table %>% transmute(Realm, Usage, Model = "Global", SES = SES_unique, Padj = Padj_unique),
+  eco_palette, eco_dark, use_order, col_stem = col_stem
+)
 
 ## --- (f) Composite -----------------------------------------------------------
 
