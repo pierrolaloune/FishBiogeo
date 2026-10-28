@@ -1,4 +1,4 @@
-# --- S03_Core_TPD -------------------------------------------------------------
+# --- S04_Core_TPD -------------------------------------------------------------
 
 # Robustness of the morphospace core (03b): core rebuilt from the 4D TPDs
 # (PC1-PC4) and from their PC1 x PC2 projection, at the 90, 95 and 99% quantiles.
@@ -23,7 +23,7 @@ QUANTS      <- c(q90 = 0.90, q95 = 0.95, q99 = 0.99)
 SPACE_NAMES <- c(c4 = "4D (PC1-PC4)", c2 = "2D (PC1-PC2)")
 N_REPS_CORE <- 999L
 SEED_CORE   <- 123L
-CORE_NULL_FILE <- sprintf("output/S03_core_tpd_null_B%d.rds", N_REPS_CORE)
+CORE_NULL_FILE <- sprintf("output/S04_core_tpd_null_B%d.rds", N_REPS_CORE)
 
 ## --- (b) Filter --------------------------------------------------------------
 
@@ -125,9 +125,9 @@ print(core_tpd_table, n = Inf, width = Inf)
 
 # --- Save ---------------------------------------------------------------------
 
-saveRDS(core_tpd, "output/S03_core_tpd.rds")
-readr::write_csv(core_tpd_table, "output/S03_core_tpd_table.csv", na = "")
-readr::write_csv(pca_variance, "output/S03_pca_variance.csv")
+saveRDS(core_tpd, "output/S04_core_tpd.rds")
+readr::write_csv(core_tpd_table, "output/S04_core_tpd_table.csv", na = "")
+readr::write_csv(pca_variance, "output/S04_pca_variance.csv")
 
 # --- Session ------------------------------------------------------------------
 
