@@ -11,7 +11,7 @@ contours_all       <- readRDS("output/realm_contours_overlap.rds")   # 03a
 pca_trait          <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))   # PC1 flipped as in 03a
 GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
 FishMorph_Traits   <- as.data.frame(readRDS("dataPrepared/FishMORPH_Traits.rds"))
-core_tpd           <- readRDS("output/S03_core_tpd.rds")                # S03 (4D core null model)
+core_tpd           <- readRDS("output/S04_core_tpd.rds")                # S04 (4D core null model)
 scores_long        <- readRDS("output/pca_scores_long_use_realm.rds")   # S02
 mean_pc_null       <- readr::read_csv("output/mean_PC_null_model.csv", show_col_types = FALSE)   # S02
 

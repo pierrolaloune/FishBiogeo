@@ -1,4 +1,4 @@
-# --- S02_PC_Scores ------------------------------------------------------------
+# --- S03_PC_Scores ------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -491,6 +491,23 @@ null_mean_table <- null_mean_scores %>%
     B                = Nreps
   )
 
+fmt_2 <- function(x) sprintf("%.2f", round(x, 2) + 0)
+
+null_mean_table_science <- null_mean_scores %>%
+  filter(!is.na(Pval)) %>%
+  arrange(axis, use, realm) %>%
+  transmute(
+    Axis                 = as.character(axis),
+    Use                  = as.character(use),
+    Realm                = as.character(realm),
+    `n used`             = n_sp,
+    `n pool`             = n_pool,
+    `Observed mean`      = fmt_2(Observed),
+    `Null mean [95% CI]` = paste0(fmt_2(MeanRd), " [", fmt_2(CI025Rd), ", ", fmt_2(CI975Rd), "]"),
+    SES                  = fmt_2(SES),
+    `Adjusted P`         = fmt_p(Padj)
+  )
+
 # --- Figure -------------------------------------------------------------------
 
 ## --- (a) Density plot --------------------------------------------------------
@@ -584,8 +601,9 @@ readr::write_csv(pairwise_realms_table, "output/mean_PC_pairwise_realms.csv", na
 readr::write_csv(pairwise_uses_table,   "output/mean_PC_pairwise_uses.csv", na = "")
 readr::write_csv(realm_vs_rest_table,   "output/mean_PC_realm_vs_rest.csv", na = "")
 readr::write_csv(null_mean_table,       "output/mean_PC_null_model.csv", na = "")
+readr::write_csv(null_mean_table_science, "output/mean_PC_null_model_science.csv", na = "")
 
-out_dir <- "figures/FigS2"
+out_dir <- "figures/FigS03"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 ggsave(file.path(out_dir, "curve_proba.png"), p2_PC12, width = 12, height = 6, dpi = 300, bg = "white")
