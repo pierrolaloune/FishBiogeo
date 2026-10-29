@@ -2498,7 +2498,7 @@ get_centered_limits <- function(contours_all, pc_set_name, pad_frac = 0.05) {
   list(xlim = c(-m, m), ylim = c(-m, m))
 }
 
-# 4D core test (S03) written under each morphospace (P adjusted with BH)
+# 4D core test (08) written under each morphospace (P adjusted with BH)
 core_stats_label <- function(pct, ses, padj) {
   ses_txt <- ifelse(is.finite(ses), sprintf("%.1f", ses), "n.a.")
   p_txt   <- ifelse(padj < 0.001, "P(BH) < 0.001", paste("P(BH) =", fmt_p(padj)))

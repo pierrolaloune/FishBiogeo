@@ -1,6 +1,4 @@
-# --- S01_Core_PC34 ------------------------------------------------------------
-
-# Same as 03b_Core on PC3-PC4 (supplementary of Fig. 2)
+# --- 09_Core ------------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -9,20 +7,20 @@ source("scripts/000_Function.R")
 
 # --- Data ---------------------------------------------------------------------
 
-contours_all       <- readRDS("output/realm_contours_overlap.rds")   # 03a
-pca_trait          <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))   # PC1 flipped as in 03a
+contours_all       <- readRDS("output/realm_contours_overlap.rds")   # 06
+pca_trait          <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))   # PC1 flipped as in 06
 GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
 FishMorph_Traits   <- as.data.frame(readRDS("dataPrepared/FishMORPH_Traits.rds"))
-core_tpd           <- readRDS("output/S04_core_tpd.rds")                # S04 (4D core null model)
-scores_long        <- readRDS("output/pca_scores_long_use_realm.rds")   # S02
-mean_pc_null       <- readr::read_csv("output/mean_PC_null_model.csv", show_col_types = FALSE)   # S02
+core_tpd           <- readRDS("output/core_tpd.rds")                # 08 (4D core null model)
+scores_long        <- readRDS("output/pca_scores_long_use_realm.rds")   # 07
+mean_pc_null       <- readr::read_csv("output/mean_PC_null_model.csv", show_col_types = FALSE)   # 07
 
 ## --- (a) Parameters ----------------------------------------------------------
 
 use_order   <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
 realm_order <- names(eco_palette)
-PC_SET      <- "PC3PC4"
-PC_AXES     <- c(3, 4)   # axes of PC_SET
+PC_SET      <- "PC1PC2"
+PC_AXES     <- c(1, 2)   # axes of PC_SET
 AXIS_LABS   <- paste0("PC", PC_AXES)
 
 CORE_4D_SPACE <- "4D (PC1-PC4)"
@@ -120,7 +118,7 @@ print(core_use)
 
 ## --- (a) Used species --------------------------------------------------------
 
-# Same species pool as the 03a contours: native and extant in the realm
+# Same species pool as the 06 contours: native and extant in the realm
 species_realm <- GloBasinFish_clean %>%
   mutate(Native_Exotic = tolower(Native_Exotic)) %>%
   filter(Native_Exotic == "native", Status_extinct == "null", Ecoregion %in% realm_order) %>%
@@ -179,15 +177,35 @@ core_use_realm <- core_use_realm %>%
 print(core_species %>% summarise(n_species = n(), across(all_of(use_order), ~ sum(.x, na.rm = TRUE))))
 print(core_use_realm %>% select(Usage, Realm, n_used, n_sp_core, pct_sp_core), n = Inf)
 
-# --- 4D core null model (S03) -------------------------------------------------
+# --- 4D core null model (08) -------------------------------------------------
 
-# Same 4D test as in 03b (independent of the plane shown); threshold table saved by 03b
-core_4d_labels <- core_tpd %>%
-  filter(Space == CORE_4D_SPACE, abs(Quantile - CORE_4D_QUANT) < 1e-9) %>%
+## --- (a) Threshold sensitivity table -----------------------------------------
+
+core_4d <- core_tpd %>%
+  filter(Space == CORE_4D_SPACE) %>%
+  mutate(Usage = factor(Usage, levels = use_order)) %>%
+  arrange(Quantile, Usage)
+
+core_4d_table <- core_4d %>%
+  transmute(
+    Threshold               = sprintf("%.0f%%", 100 * Quantile),
+    Use                     = as.character(Usage),
+    `Observed (%)`          = sprintf("%.2f", Observed),
+    `Expected (%) [95% CI]` = sprintf("%.2f [%.2f, %.2f]", MeanRd, CI025Rd, CI975Rd),
+    SES                     = if_else(is.finite(SES), sprintf("%.1f", SES), NA_character_),
+    `P (BH)`                = fmt_p(Padj)
+  )
+
+print(core_4d_table, n = Inf, width = Inf)
+
+## --- (b) Labels --------------------------------------------------------------
+
+core_4d_labels <- core_4d %>%
+  filter(abs(Quantile - CORE_4D_QUANT) < 1e-9) %>%
   mutate(label = core_stats_label(Observed, SES, Padj)) %>%
   { setNames(.$label, as.character(.$Usage)) }
 
-# --- Mean PC scores null model (S02) ------------------------------------------
+# --- Mean PC scores null model (07) ------------------------------------------
 
 mean_pc <- mean_pc_null %>%
   filter(Axis %in% AXIS_LABS) %>%
@@ -239,8 +257,6 @@ panels_a <- purrr::imap(use_order, function(u, i) {
     theme_morpho
 })
 
-legend_a <- plot_realm_legend(eco_palette, CORE_STYLE, text_pt = TEXT_PT)
-
 ## --- (b) Ridges --------------------------------------------------------------
 
 core_bands <- core_axis_intervals(core_obj$core, axis_names = c(x = AXIS_LABS[1], y = AXIS_LABS[2]))
@@ -255,6 +271,8 @@ panels_b <- purrr::imap(use_order, function(u, i) {
     theme_ridges +
     if (i < length(use_order)) theme(strip.text.y = element_blank()) else theme()
 })
+
+legend_a <- plot_realm_legend(eco_palette, CORE_STYLE, text_pt = TEXT_PT)
 
 ## --- (c) Layout --------------------------------------------------------------
 
@@ -299,20 +317,21 @@ FIG_HEIGHT_MM <- measure_fixed_extent(fig, FIG_WIDTH_MM)$height_mm
 
 # --- Save ---------------------------------------------------------------------
 
-saveRDS(core_use, "output/morphospace_core_use_PC3PC4.rds")
-saveRDS(core_use_realm, "output/morphospace_core_use_realm_PC3PC4.rds")
-readr::write_csv(core_use, "output/morphospace_core_use_PC3PC4.csv")
-readr::write_csv(core_use_realm, "output/morphospace_core_use_realm_PC3PC4.csv")
-saveRDS(core_species, "output/morphospace_core_species_PC3PC4.rds")
-readr::write_csv(core_species, "output/morphospace_core_species_PC3PC4.csv", na = "")
-readr::write_csv(mean_pc_table, "output/morphospace_mean_PC_SES_PC3PC4.csv", na = "")
+saveRDS(core_use, "output/morphospace_core_use.rds")
+saveRDS(core_use_realm, "output/morphospace_core_use_realm.rds")
+readr::write_csv(core_use, "output/morphospace_core_use.csv")
+readr::write_csv(core_use_realm, "output/morphospace_core_use_realm.csv")
+saveRDS(core_species, "output/morphospace_core_species.rds")
+readr::write_csv(core_species, "output/morphospace_core_species.csv", na = "")
+readr::write_csv(core_4d_table, "output/morphospace_core_4D_threshold.csv", na = "")
+readr::write_csv(mean_pc_table, "output/morphospace_mean_PC_SES_PC1PC2.csv", na = "")
 
-out_dir <- "figures/FigS01"
+out_dir <- "figures/Fig2"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-ggsave(file.path(out_dir, "Fig_Morphospace_Core_PC3PC4.pdf"), fig,
+ggsave(file.path(out_dir, "Fig_Morphospace_Core_Realm.pdf"), fig,
        width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", bg = "white")
-ggsave(file.path(out_dir, "Fig_Morphospace_Core_PC3PC4.png"), fig,
+ggsave(file.path(out_dir, "Fig_Morphospace_Core_Realm.png"), fig,
        width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", dpi = 300, bg = "white")
 
 # --- Session ------------------------------------------------------------------
