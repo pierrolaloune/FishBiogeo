@@ -1,4 +1,4 @@
-# --- S03_PC_Scores ------------------------------------------------------------
+# --- 07_PC_Scores -------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -379,7 +379,74 @@ print(
   n = Inf
 )
 
-## --- (f) Tables --------------------------------------------------------------
+## --- (f) Null model on the dispersion of mean PC scores among realms ---------
+
+# Dispersion = mean distance of the realm means to their centroid, on each axis
+# and in the PC1-PC4 space. Null: in each realm, n_used species drawn at random
+# from the regional pool. SES < 0 = realms more similar than expected.
+
+realm_dispersion <- function(means_mat) {
+  centred <- sweep(means_mat, 2, colMeans(means_mat))
+  c(
+    apply(abs(centred), 2, mean),
+    "PC1-PC4" = mean(sqrt(rowSums(centred^2)))
+  )
+}
+
+null_dispersion <- purrr::map_dfr(use_order, function(u) {
+
+  sp_u <- purrr::map(names(eco_palette), function(r) {
+    used_sets %>%
+      filter(realm == r, use == u) %>%
+      pull(Species) %>%
+      unique() %>%
+      intersect(realm_pools_mean[[r]])
+  }) %>%
+    setNames(names(eco_palette)) %>%
+    purrr::keep(~ length(.x) >= MIN_N)
+
+  realms_u <- names(sp_u)
+
+  obs_means <- t(vapply(realms_u, function(r) colMeans(scores_mat_plot[sp_u[[r]], , drop = FALSE]),
+                        numeric(ncol(scores_mat_plot))))
+  obs <- realm_dispersion(obs_means)
+
+  set.seed(realm_seed_from_name(SEED_MEAN, paste0(u, "_dispersion")))
+  null_mat <- vapply(seq_len(B_REPS_MEAN), function(b) {
+    rand_means <- t(vapply(realms_u, function(r) {
+      colMeans(scores_mat_plot[sample(realm_pools_mean[[r]], length(sp_u[[r]])), , drop = FALSE])
+    }, numeric(ncol(scores_mat_plot))))
+    realm_dispersion(rand_means)
+  }, numeric(length(obs)))
+
+  purrr::map_dfr(seq_along(obs), function(j) {
+    perm_stats(obs = obs[[j]], rand = null_mat[j, ]) %>%
+      transmute(
+        use = u, axis = names(obs)[j], n_realms = length(realms_u),
+        Observed, MeanRd, SdRd, CI025Rd, CI975Rd, SES, Pval, Nreps
+      )
+  })
+}) %>%
+  mutate(
+    use  = factor(use, levels = use_order),
+    axis = factor(axis, levels = c(axes_all, "PC1-PC4"))
+  ) %>%
+  group_by(axis) %>%
+  mutate(Padj = null_padj(Pval)) %>%
+  ungroup() %>%
+  mutate(
+    Significant = null_significant(Padj),
+    Direction = dplyr::recode(
+      null_direction(SES, Padj),
+      "Higher than random" = "More dispersed than expected",
+      "Lower than random"  = "Less dispersed than expected"
+    )
+  ) %>%
+  arrange(axis, use)
+
+print(null_dispersion, n = Inf)
+
+## --- (g) Tables --------------------------------------------------------------
 
 mean_scores_table <- mean_scores_use_realm %>%
   transmute(
@@ -508,6 +575,20 @@ null_mean_table_science <- null_mean_scores %>%
     `Adjusted P`         = fmt_p(Padj)
   )
 
+null_dispersion_table_science <- null_dispersion %>%
+  filter(!is.na(Pval)) %>%
+  arrange(axis, use) %>%
+  transmute(
+    Axis                       = as.character(axis),
+    Use                        = as.character(use),
+    `Observed dispersion`      = fmt_2(Observed),
+    `Null dispersion [95% CI]` = paste0(fmt_2(MeanRd), " [", fmt_2(CI025Rd), ", ", fmt_2(CI975Rd), "]"),
+    SES                        = fmt_2(SES),
+    `Adjusted P`               = fmt_p(Padj)
+  )
+
+print(null_dispersion_table_science, n = Inf, width = Inf)
+
 # --- Figure -------------------------------------------------------------------
 
 ## --- (a) Density plot --------------------------------------------------------
@@ -602,6 +683,8 @@ readr::write_csv(pairwise_uses_table,   "output/mean_PC_pairwise_uses.csv", na =
 readr::write_csv(realm_vs_rest_table,   "output/mean_PC_realm_vs_rest.csv", na = "")
 readr::write_csv(null_mean_table,       "output/mean_PC_null_model.csv", na = "")
 readr::write_csv(null_mean_table_science, "output/mean_PC_null_model_science.csv", na = "")
+readr::write_csv(null_dispersion,       "output/mean_PC_dispersion_null_model.csv", na = "")
+readr::write_csv(null_dispersion_table_science, "output/mean_PC_dispersion_null_model_science.csv", na = "")
 
 out_dir <- "figures/FigS03"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)

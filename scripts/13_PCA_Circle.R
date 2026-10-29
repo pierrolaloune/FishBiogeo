@@ -1,7 +1,7 @@
-# --- S02_PCA_Circle ------------------------------------------------------------
+# --- 13_PCA_Circle ------------------------------------------------------------
 
 # Correlation circles of the trait PCA (PC1-PC2 and PC3-PC4). PC1 is flipped so
-# that species with high PC1 scores have a large body mass (same as S03, X06).
+# that species with high PC1 scores have a large body mass (same as 07).
 
 # --- Packages + functions -----------------------------------------------------
 

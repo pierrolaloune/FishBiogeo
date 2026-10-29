@@ -12,32 +12,24 @@ FishBiogeo/
 │   ├── 000_Library.R                           # Packages: installs the missing ones, loads all
 │   ├── 000_Function.R                          # All functions used by the scripts
 │   ├── 000_Run_All.R                           # Runs the whole pipeline in order
-│   ├── 00a_Data.R                              # Merges occurrences, traits and uses
-│   ├── 00b_PCA_Realm.R                         # Splits the global PCA by realm
-│   ├── 01a_Unique_FRic.R                       # Fig. 1: functional richness unique to each realm, null model Uni
-│   ├── 01b_Map_FRic.R                          # Fig. 1a-b: map of FRic and uniqueness, null model Glob
-│   ├── 02_FD_Metrics.R                         # Table 1: FRic, FEve, FDiv, FRed per realm x use [LONG]
-│   ├── 03a_Contours.R                          # Fig. 2: functional space contours per realm x use
-│   ├── 03b_Core.R                              # Fig. 2: common core shared by all realms per use, PC1-PC2 spectra
-│   ├── 04_Overlap.R                            # Fig. 3: functional overlap between realms [LONG]
-│   ├── 05_Families_Realm.R                     # Fig. 4: main families (>= 10 used species and > 3%) per realm
-│   ├── S01_Core_PC34.R                         # Fig. S1: same as Fig. 2 on PC3-PC4
-│   ├── S02_PC_Scores.R                         # Fig. S2: distribution of used species along the PCA axes
-│   ├── S03_Core_TPD.R                          # Common core in 4D (TPD), null model and thresholds [LONG]
-│   ├── X01_Phylo.R                             # Not in the paper: main families on the phylogeny
-│   ├── X02_Cichlidae.R                         # Not in the paper: Cichlidae in the Afrotropic
-│   ├── X03_Family_Restriction.R                # Not in the paper: morphospace restriction of families
-│   ├── X04_Unique_Cells.R                      # Not in the paper: functional cells unique to a realm
-│   ├── X05_Ridges.R                            # Not in the paper: morphospace and PC score densities
-│   ├── X06_Loadings.R                          # Not in the paper: trait loadings on the PCA axes
-│   ├── X07_Families_Use.R                      # Not in the paper: species and family endemism, main families per use
-│   ├── X08_Radar.R                             # Not in the paper: mean shared functional space per realm
-│   ├── X09_Funspace.R                          # Not in the paper: functional space per realm x use (slow)
-│   ├── X10_FRic_Richness.R                     # Not in the paper: FRic vs species richness
-│   ├── X11_Species_Table.R                     # Not in the paper: species per use x realm
-│   └── X12_Family_Table.R                      # Not in the paper: families per realm x use
+│   ├── 01_Data.R                               # Merges occurrences, traits and uses
+│   ├── 02_PCA_Realm.R                          # Splits the global PCA by realm
+│   ├── 03_Unique_FRic.R                        # Fig. 1: functional richness unique to each realm, null model Uni
+│   ├── 04_Map_FRic.R                           # Fig. 1a-b: map of FRic and uniqueness, null model Glob
+│   ├── 05_FD_Metrics.R                         # Table 1: FRic, FEve, FDiv, FRed per realm x use [LONG]
+│   ├── 06_Contours.R                           # Fig. 2: functional space contours per realm x use
+│   ├── 07_PC_Scores.R                          # Distribution and mean PC scores of used species, null model
+│   ├── 08_Core_TPD.R                           # Common core in 4D (TPD), null model and thresholds [LONG]
+│   ├── 09_Core.R                               # Fig. 2: common core shared by all realms per use, PC1-PC2 spectra
+│   ├── 10_Core_PC34.R                          # Same as Fig. 2 on PC3-PC4
+│   ├── 11_Overlap.R                            # Fig. 3: functional overlap between realms [LONG]
+│   ├── 12_Families_Realm.R                     # Fig. 4: main families (>= 10 used species and > 3%) per realm
+│   ├── 13_PCA_Circle.R                         # Correlation circles of the trait PCA
+│   ├── 14_Body_Size.R                          # Body length and mass of used species against their regional pool (SD units)
+│   ├── 15_Species_Table.R                      # Species per use x realm
+│   └── 16_Family_Table.R                       # Families per realm x use
 ├── output/                                     # Tables and R objects written by the scripts
-└── figures/                                    # Fig1 ... Fig4, FigS1 and FigS2 for the paper; figures/<script name> for X scripts
+└── figures/                                    # Fig1 ... Fig4 and FigS01 ... FigS03 for the paper
 ```
 
 # Data availability
@@ -115,11 +107,11 @@ source("scripts/000_Run_All.R")
 
 The console prints `Running scripts/...` at the start of each script. Messages such as `Picking joint bandwidth of ...` or the `sf` note on planar coordinates are expected. Most scripts run in under a minute.
 
-> **Cached null models [LONG].** The three slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 02), `output/S03_core_tpd_null_B999.rds` (script S03) and `output/overlap_ecoregion_ses_pvalues.rds` (script 04), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the three files before Step 4. They run in parallel on all CPU cores but two.
+> **Cached null models [LONG].** The three slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 05), `output/core_tpd_null_B999.rds` (script 08) and `output/overlap_ecoregion_ses_pvalues.rds` (script 11), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the three files before Step 4. They run in parallel on all CPU cores but two.
 >
 > **Same results at every run.** Every null model uses a fixed seed.
 >
-> **P-values of the null models.** All null models use a two-sided permutation P: P = 2 × min[(1 + n null ≥ observed) / (999 + 1), (1 + n null ≤ observed) / (999 + 1)], adjusted with Benjamini-Hochberg within each family of tests. An observed value differs from random when the adjusted P < 0.05; it is higher than random when SES > 0 and lower when SES < 0. Families: the realm x use tests of one metric (four uses together, "All uses" apart) for Fig. 1 and Table 1; the four uses for the core of Fig. 2; the 15 realm pairs of one use for Fig. 3; the six realms for Fig. 4; the six realms of one use and one axis for Fig. S2. The classical tests of script S02 (Kruskal-Wallis, Wilcoxon) are also BH-adjusted.
+> **P-values of the null models.** All null models use a two-sided permutation P: P = 2 × min[(1 + n null ≥ observed) / (999 + 1), (1 + n null ≤ observed) / (999 + 1)], adjusted with Benjamini-Hochberg within each family of tests. An observed value differs from random when the adjusted P < 0.05; it is higher than random when SES > 0 and lower when SES < 0. Families: the realm x use tests of one metric (four uses together, "All uses" apart) for Fig. 1 and Table 1; the four uses for the core of Fig. 2; the 15 realm pairs of one use for Fig. 3; the six realms for Fig. 4; the six realms of one use and one axis for the mean PC scores (script 07); the four uses of one axis for their dispersion among realms (script 07). The classical tests of script 07 (Kruskal-Wallis, Wilcoxon) are also BH-adjusted.
 >
 > **No internet needed** once the packages are installed. PhyloPic is only queried if an image listed in `phylopic_manifest.csv` is missing from `phylopic_silhouettes.rds`.
 
@@ -129,36 +121,43 @@ Each script loads its own packages, functions and data. It can be run alone once
 
 | Order | Script | Paper | Run first |
 |---|---|---|---|
-| 1 | `00a_Data.R` | | nothing |
-| 2 | `00b_PCA_Realm.R` | | 00a |
-| 3 | `01a_Unique_FRic.R` | Fig. 1 | 00a |
-| 4 | `01b_Map_FRic.R` | Fig. 1a-b | 00a, 01a |
-| 5 | `02_FD_Metrics.R` | Table 1 | 00a |
-| 6 | `03a_Contours.R` | Fig. 2 | 00a, 00b |
-| 7 | `S02_PC_Scores.R` | Fig. S2 | 00a |
-| 8 | `S03_Core_TPD.R` | Fig. 2 (4D test) | 00a |
-| 9 | `03b_Core.R` | Fig. 2 | 00a, 03a, S02, S03 |
-| 10 | `S01_Core_PC34.R` | Fig. S1 | 00a, 03a, S02, S03 |
-| 11 | `04_Overlap.R` | Fig. 3 | 00a |
-| 12 | `05_Families_Realm.R` | Fig. 4 | 00a |
-| | `X01` to `X12` (not in `000_Run_All.R`, not in the paper) | | 00a, plus 00b for X02 and X09, S02 and 03a for X05, 04 for X08, 02 for X10 |
+| 1 | `01_Data.R` | | nothing |
+| 2 | `02_PCA_Realm.R` | | 01 |
+| 3 | `03_Unique_FRic.R` | Fig. 1 | 01 |
+| 4 | `04_Map_FRic.R` | Fig. 1a-b | 01, 03 |
+| 5 | `05_FD_Metrics.R` | Table 1 | 01 |
+| 6 | `06_Contours.R` | Fig. 2 | 01, 02 |
+| 7 | `07_PC_Scores.R` | Supplementary | 01 |
+| 8 | `08_Core_TPD.R` | Fig. 2 (4D test) | 01 |
+| 9 | `09_Core.R` | Fig. 2 | 01, 06, 07, 08 |
+| 10 | `10_Core_PC34.R` | Supplementary | 01, 06, 07, 08 |
+| 11 | `11_Overlap.R` | Fig. 3 | 01 |
+| 12 | `12_Families_Realm.R` | Fig. 4 | 01 |
+| 13 | `13_PCA_Circle.R` | Supplementary | nothing |
+| 14 | `14_Body_Size.R` | Supplementary | 01 |
+| 15 | `15_Species_Table.R` | Supplementary | 01 |
+| 16 | `16_Family_Table.R` | Supplementary | 01 |
 
 ## Step 6. Find the results
 
-Tables and R objects are written to `output/`. Figures of the paper are written to `figures/Fig1` ... `figures/Fig4`, `figures/FigS1` and `figures/FigS2`, those of the X scripts to `figures/<script name>/`.
+Tables and R objects are written to `output/`. Figures of the paper are written to `figures/Fig1` ... `figures/Fig4` and `figures/FigS01` ... `figures/FigS03`.
 
 | Paper | Result | File | Script |
 |---|---|---|---|
-| Fig. 1 | Functional richness unique to each realm, null model (Uni) | `output/realm_usage_uniqueness.csv` | 01a |
-| Fig. 1 | Realm FRic against the global pool, null model (Glob) | `output/realm_usage_fric_ses.csv` | 01b |
-| Table 1 | FRic, FEve, FDiv and FRed per realm and use, null models | `output/Table_Functional_metrics_SES.csv` | 02 |
-| Fig. 2 | Morphospace core shared by all realms, and the species in it | `output/morphospace_core_use*.csv`, `output/morphospace_core_species.csv` | 03b |
-| Fig. 2 | 4D common core against random draws within each realm, at the 90, 95 and 99% thresholds | `output/morphospace_core_4D_threshold.csv` | 03b (from S03) |
-| Fig. 2 | Mean PC1-PC2 scores against random draws within each realm | `output/morphospace_mean_PC_SES_PC1PC2.csv` | 03b (from S02) |
-| Fig. S1 | Same as Fig. 2 on PC3-PC4 | `output/morphospace_*_PC3PC4.csv` | S01 |
-| Fig. 3 | Functional overlap between realms, null model | `output/overlap_ecoregion_ses_pvalues.csv` | 04 |
-| Fig. 4 | Main and endemic families per realm | `output/top_families_by_realm.csv`, `output/Supplementary_Table_Endemic_Families_byRealm.csv` | 05 |
-| Fig. S2 | Distribution and mean PC scores of used species | `output/skew_kurt_*.csv`, `output/mean_PC_*.csv` | S02 |
+| Fig. 1 | Functional richness unique to each realm, null model (Uni) | `output/realm_usage_uniqueness.csv` | 03 |
+| Fig. 1 | Realm FRic against the global pool, null model (Glob) | `output/realm_usage_fric_ses.csv` | 04 |
+| Table 1 | FRic, FEve, FDiv and FRed per realm and use, null models | `output/Table_Functional_metrics_SES.csv` | 05 |
+| Fig. 2 | Morphospace core shared by all realms, and the species in it | `output/morphospace_core_use*.csv`, `output/morphospace_core_species.csv` | 09 |
+| Fig. 2 | 4D common core against random draws within each realm, at the 90, 95 and 99% thresholds | `output/morphospace_core_4D_threshold.csv` | 09 (from 08) |
+| Fig. 2 | Mean PC1-PC2 scores against random draws within each realm | `output/morphospace_mean_PC_SES_PC1PC2.csv` | 09 (from 07) |
+| Supplementary | Same as Fig. 2 on PC3-PC4 | `output/morphospace_*_PC3PC4.csv` | 10 |
+| Fig. 3 | Functional overlap between realms, null model | `output/overlap_ecoregion_ses_pvalues.csv` | 11 |
+| Fig. 4 | Main and endemic families per realm | `output/top_families_by_realm.csv`, `output/Supplementary_Table_Endemic_Families_byRealm.csv` | 12 |
+| Supplementary | Distribution and mean PC scores of used species | `output/skew_kurt_*.csv`, `output/mean_PC_*.csv` | 07 |
+| Fig. 2 | Dispersion of the mean PC scores among realms against random draws within each realm | `output/mean_PC_dispersion_null_model.csv` | 07 |
+| Supplementary | Body length and mass of used species against their regional pool, in SD units | `output/body_size_z_*.csv` | 14 |
+| Supplementary | Species per use x realm | `output/Table_S03_*.csv` | 15 |
+| Supplementary | Families per realm x use | `output/Supplementary_Table_Families_byRealm*.csv` | 16 |
 
 # Troubleshooting
 

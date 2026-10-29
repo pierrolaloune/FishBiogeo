@@ -1,7 +1,4 @@
-# --- S04_Core_TPD -------------------------------------------------------------
-
-# Robustness of the morphospace core (03b): core rebuilt from the 4D TPDs
-# (PC1-PC4) and from their PC1 x PC2 projection, at the 90, 95 and 99% quantiles.
+# --- 08_Core_TPD --------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -23,11 +20,11 @@ QUANTS      <- c(q90 = 0.90, q95 = 0.95, q99 = 0.99)
 SPACE_NAMES <- c(c4 = "4D (PC1-PC4)", c2 = "2D (PC1-PC2)")
 N_REPS_CORE <- 999L
 SEED_CORE   <- 123L
-CORE_NULL_FILE <- sprintf("output/S04_core_tpd_null_B%d.rds", N_REPS_CORE)
+CORE_NULL_FILE <- sprintf("output/core_tpd_null_B%d.rds", N_REPS_CORE)
 
 ## --- (b) Filter --------------------------------------------------------------
 
-# Same species pool as 03b: native and extant in the realm, with a TPD
+# Same species pool as 09: native and extant in the realm, with a TPD
 species_realm <- GloBasinFish_clean %>%
   mutate(Native_Exotic = tolower(Native_Exotic)) %>%
   filter(Native_Exotic == "native", Status_extinct == "null", Ecoregion %in% realm_order) %>%
@@ -125,9 +122,9 @@ print(core_tpd_table, n = Inf, width = Inf)
 
 # --- Save ---------------------------------------------------------------------
 
-saveRDS(core_tpd, "output/S04_core_tpd.rds")
-readr::write_csv(core_tpd_table, "output/S04_core_tpd_table.csv", na = "")
-readr::write_csv(pca_variance, "output/S04_pca_variance.csv")
+saveRDS(core_tpd, "output/core_tpd.rds")
+readr::write_csv(core_tpd_table, "output/core_tpd_table.csv", na = "")
+readr::write_csv(pca_variance, "output/pca_variance.csv")
 
 # --- Session ------------------------------------------------------------------
 

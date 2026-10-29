@@ -1,4 +1,4 @@
-# --- 01b_Map_FRic -------------------------------------------------------------
+# --- 04_Map_FRic --------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -89,7 +89,7 @@ null_fric_global <- null_fric_global_pool(
 
 # Same number of species drawn from the worldwide pool of species used for the
 # use, i.e. uniqueness expected by chance given the number of species per realm
-# (same function and seed as script 01a)
+# (same function and seed as script 03)
 pool_lookup_usage <- eco_usage %>%
   distinct(Usage, Species) %>%
   group_by(Usage) %>%

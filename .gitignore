@@ -12,3 +12,4 @@ output/*
 !output/SES_FRed_B999.rds
 !output/overlap_ecoregion_ses_pvalues.rds
 !output/morphospace_core_null_B999.rds
+!output/core_tpd_null_B999.rds

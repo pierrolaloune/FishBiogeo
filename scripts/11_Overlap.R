@@ -1,4 +1,4 @@
-# --- 04_Overlap ---------------------------------------------------------------
+# --- 11_Overlap ---------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -211,6 +211,64 @@ overlap_ses_table <- overlap_ses_tbl %>%
     B               = Nreps
   )
 
+fmt_2 <- function(x) sprintf("%.2f", round(x, 2) + 0)
+
+realm_abbr <- c(
+  "Neotropic"   = "NEO",
+  "Afrotropic"  = "AFR",
+  "Indo-Malay"  = "IND",
+  "Australasia" = "AUS",
+  "Nearctic"    = "NEA",
+  "Palearctic"  = "PAL"
+)
+
+# Shared functional space only; realm pairs ordered as in the figure
+overlap_table_science <- overlap_ses_tbl %>%
+  filter(Metric == "P_shared", !is.na(Pval)) %>%
+  mutate(
+    i1 = match(Community_1, realm_order),
+    i2 = match(Community_2, realm_order),
+    Realm1 = realm_order[pmin(i1, i2)],
+    Realm2 = realm_order[pmax(i1, i2)]
+  ) %>%
+  distinct(Usage, Realm1, Realm2, .keep_all = TRUE) %>%
+  arrange(Usage, pmin(i1, i2), pmax(i1, i2)) %>%
+  transmute(
+    Use                     = as.character(Usage),
+    `Realm 1`               = unname(realm_abbr[Realm1]),
+    `Realm 2`               = unname(realm_abbr[Realm2]),
+    `Observed overlap`      = fmt_2(Observed),
+    `Null overlap [95% CI]` = paste0(fmt_2(MeanRd), " [", fmt_2(CI025Rd), ", ", fmt_2(CI975Rd), "]"),
+    SES                     = fmt_2(SES),
+    `Adjusted P`            = fmt_p(Padj)
+  )
+
+print(overlap_table_science, n = Inf, width = Inf)
+
+fmt_1 <- function(x) sprintf("%.1f", round(x, 1) + 0)
+
+# Mean overlap across the 15 realm pairs of each use (%)
+overlap_use_table_science <- overlap_ses_tbl %>%
+  filter(Metric == "P_shared", is.finite(Observed)) %>%
+  group_by(Usage) %>%
+  summarise(
+    n    = n(),
+    mean = mean(Observed) * 100,
+    sd   = sd(Observed) * 100,
+    min  = min(Observed) * 100,
+    max  = max(Observed) * 100,
+    .groups = "drop"
+  ) %>%
+  arrange(Usage) %>%
+  transmute(
+    Use                     = as.character(Usage),
+    `n pairs`               = n,
+    `Mean overlap ± SD (%)` = paste0(fmt_1(mean), " ± ", fmt_1(sd)),
+    `Range (%)`             = paste0(fmt_1(min), "–", fmt_1(max))
+  )
+
+print(overlap_use_table_science, n = Inf, width = Inf)
+
 # --- Figure -------------------------------------------------------------------
 
 ## --- (a) Data ----------------------------------------------------------------
@@ -370,6 +428,8 @@ dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 saveRDS(P_non_shared_long, "output/P_non_shared_by_usage_long.rds")
 saveRDS(P_shared_long,     "output/P_shared_by_usage_long.rds")
 readr::write_csv(overlap_ses_table, "output/overlap_ecoregion_ses_pvalues.csv", na = "")
+readr::write_csv(overlap_table_science, "output/overlap_ecoregion_ses_science.csv", na = "")
+readr::write_excel_csv(overlap_use_table_science, "output/overlap_mean_by_use_science.csv", na = "")
 
 ggsave(file.path(out_dir, "overlap_pshared_significance.pdf"), fig,
        width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm", bg = "white",
