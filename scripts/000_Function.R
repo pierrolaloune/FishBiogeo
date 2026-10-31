@@ -841,8 +841,10 @@ run_null_FRic_by_realm <- function(TPDc_by_eco, TPDsp, B = 999, seed = 123) {
 # Species used for u are pooled across realms and randomly reassigned to
 # realms (same number per realm): uniqueness expected if every realm drew on
 # the same worldwide set of used morphologies.
+# realm_pools: if given, each realm draws in its own pool instead of sp_global_u
 null_unique_one_usage <- function(u, eco_usage, sp_global_u, realms_present,
-                                  sp_indices, n_reps = 999, seed = 123) {
+                                  sp_indices, n_reps = 999, seed = 123,
+                                  realm_pools = NULL) {
   n_sp_realm <- purrr::map_int(realms_present, function(n) {
     length(unique(eco_usage$Species[eco_usage$Usage == u & eco_usage$Ecoregion == n]))
   })
@@ -854,7 +856,10 @@ null_unique_one_usage <- function(u, eco_usage, sp_global_u, realms_present,
   set.seed(realm_seed_from_name(seed, u))
 
   for (b in seq_len(n_reps)) {
-    draws <- purrr::map(realms_present, ~ sample(sp_global_u, n_sp_realm[[.x]], replace = FALSE))
+    draws <- purrr::map(realms_present, function(n) {
+      pool_n <- if (is.null(realm_pools)) sp_global_u else realm_pools[[n]]
+      sample(pool_n, n_sp_realm[[n]], replace = FALSE)
+    })
     names(draws) <- realms_present
     cells_by_realm <- purrr::map(draws, ~ unique(unlist(sp_indices[.x], use.names = FALSE)))
 

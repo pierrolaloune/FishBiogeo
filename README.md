@@ -145,6 +145,7 @@ Tables and R objects are written to `output/`. Figures of the paper are written 
 | Paper | Result | File | Script |
 |---|---|---|---|
 | Fig. 1 | Functional richness unique to each realm, null model (Uni) | `output/realm_usage_uniqueness.csv` | 03 |
+| Supplementary | Functional richness unique to each realm, null model with draws in each realm's native fauna | `output/realm_usage_fric_uni_regional_table.csv` | 03 |
 | Fig. 1 | Realm FRic against the global pool, null model (Glob) | `output/realm_usage_fric_ses.csv` | 04 |
 | Table 1 | FRic, FEve, FDiv and FRed per realm and use, null models | `output/Table_Functional_metrics_SES.csv` | 05 |
 | Fig. 2 | Morphospace core shared by all realms, and the species in it | `output/morphospace_core_use*.csv`, `output/morphospace_core_species.csv` | 09 |
