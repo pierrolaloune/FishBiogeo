@@ -176,7 +176,49 @@ uniqueness_fauna <- purrr::map_dfr(usage_order, ~ null_unique_vs_fauna(
   mutate(dir_fauna = null_direction(SES_fauna, Padj_fauna)) %>%
   arrange(Usage, Realm)
 
-## --- (d) Unique species ------------------------------------------------------
+## --- (d) Null Uni, draws in the regional pool --------------------------------
+
+# Same metric as the null Uni, each realm drawing in its own native fauna
+null_unique_regional <- purrr::map_dfr(usage_order, function(u) {
+  realms_present <- eco_usage %>%
+    filter(Usage == u) %>% pull(Ecoregion) %>% unique() %>% intersect(realm_order)
+  if (length(realms_present) < 2) return(tibble::tibble())
+  null_unique_one_usage(
+    u = u, eco_usage = eco_usage, sp_global_u = NULL,
+    realms_present = realms_present, sp_indices = sp_indices,
+    n_reps = N_REPS, seed = SEED + 1L, realm_pools = realm_pools
+  )
+})
+
+uniqueness_regional <- realm_usage_uniqueness %>%
+  select(Realm, Usage, n_sp, pct_unique_realm) %>%
+  left_join(
+    null_unique_regional %>%
+      mutate(Realm = factor(Realm, levels = realm_order), Usage = factor(Usage, levels = usage_order)),
+    by = c("Realm", "Usage")
+  ) %>%
+  mutate(
+    n_pool = lengths(realm_pools[as.character(Realm)]),
+    stats = purrr::map2(pct_unique_realm, null_vals, function(obs, rand) {
+      if (is.null(rand)) rand <- NA_real_
+      perm_stats(obs, rand)
+    }),
+    null_mean_regional  = purrr::map_dbl(stats, "MeanRd"),
+    null_CI025_regional = purrr::map_dbl(stats, "CI025Rd"),
+    null_CI975_regional = purrr::map_dbl(stats, "CI975Rd"),
+    SES_regional        = purrr::map_dbl(stats, "SES"),
+    P_regional          = purrr::map_dbl(stats, "Pval")
+  ) %>%
+  select(-null_mean, -null_sd, -null_vals, -stats) %>%
+  # BH family: the four uses of Fig. 1 together, "All uses" apart
+  group_by(fdr_family = Usage == "All uses") %>%
+  mutate(Padj_regional = null_padj(P_regional)) %>%
+  ungroup() %>%
+  select(-fdr_family) %>%
+  mutate(dir_regional = null_direction(SES_regional, Padj_regional)) %>%
+  arrange(Usage, Realm)
+
+## --- (e) Unique species ------------------------------------------------------
 
 # Species occupying >= 1 cell of its realm's unique functional space, per usage
 unique_species_long <- purrr::map_dfr(usage_order, function(u) {
@@ -257,7 +299,34 @@ fric_uni_fauna_table <- uniqueness_fauna %>%
     `P (BH)`        = fmt_p(Padj_fauna)
   )
 
-## --- (c) Table ---------------------------------------------------------------
+## --- (c) Observed vs null, regional pool -------------------------------------
+
+null_regional_summary <- uniqueness_regional %>%
+  filter(Usage != "All uses") %>%
+  summarise(
+    n_combos      = n(),
+    n_above_mean  = sum(pct_unique_realm > null_mean_regional, na.rm = TRUE),
+    n_above_CI    = sum(pct_unique_realm > null_CI975_regional, na.rm = TRUE),
+    n_signif_high = sum(dir_regional == "Higher than random", na.rm = TRUE),
+    n_signif_low  = sum(dir_regional == "Lower than random", na.rm = TRUE)
+  )
+print(null_regional_summary)
+
+fric_uni_regional_table <- uniqueness_regional %>%
+  transmute(
+    Use             = as.character(Usage),
+    Realm           = as.character(Realm),
+    `n sp`          = n_sp,
+    `Pool size`     = n_pool,
+    `Observed (%)`  = round(pct_unique_realm, 1),
+    `Null mean (%)` = round(null_mean_regional, 1),
+    `Null 95% CI`   = sprintf("%.1f - %.1f", null_CI025_regional, null_CI975_regional),
+    SES             = round(SES_regional, 2),
+    P               = fmt_p(P_regional),
+    `P (BH)`        = fmt_p(Padj_regional)
+  )
+
+## --- (d) Table ---------------------------------------------------------------
 
 fric_uni_table <- realm_usage_uniqueness %>%
   arrange(Usage, Realm) %>%
@@ -285,6 +354,9 @@ readr::write_csv(null_summary, "output/realm_usage_uniqueness_null_summary.csv")
 readr::write_csv(fric_uni_fauna_table, "output/realm_usage_fric_uni_fauna_table.csv", na = "")
 readr::write_csv(null_fauna_summary, "output/realm_usage_uniqueness_fauna_null_summary.csv")
 saveRDS(uniqueness_fauna, "output/realm_usage_uniqueness_fauna.rds")
+readr::write_csv(fric_uni_regional_table, "output/realm_usage_fric_uni_regional_table.csv", na = "")
+readr::write_csv(null_regional_summary, "output/realm_usage_uniqueness_regional_null_summary.csv")
+saveRDS(uniqueness_regional, "output/realm_usage_uniqueness_regional.rds")
 
 # --- Session ------------------------------------------------------------------
 
