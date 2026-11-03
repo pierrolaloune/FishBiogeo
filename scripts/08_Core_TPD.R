@@ -13,7 +13,7 @@ GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-use_order   <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order   <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish")
 realm_order <- names(eco_palette)
 
 QUANTS      <- c(q90 = 0.90, q95 = 0.95, q99 = 0.99)
@@ -88,14 +88,8 @@ core_tpd <- purrr::map_dfr(use_order, function(u) {
       )
   })
 }) %>%
-  # BH family: the four uses, per space and quantile
-  group_by(Space, Quantile) %>%
   mutate(
-    Padj = null_padj(Pval),
-    Dir  = null_direction(SES, Padj)
-  ) %>%
-  ungroup() %>%
-  mutate(
+    Dir   = null_direction(Pval),
     Usage = factor(Usage, levels = use_order),
     Space = factor(Space, levels = SPACE_NAMES)
   ) %>%
@@ -114,7 +108,6 @@ core_tpd_table <- core_tpd %>%
     `Null 95% CI`          = sprintf("%.2f - %.2f", CI025Rd, CI975Rd),
     `Empty null cores (%)` = round(pct_null_zero, 1),
     P                      = fmt_p(Pval),
-    `P (BH)`               = fmt_p(Padj),
     Direction              = Dir
   )
 

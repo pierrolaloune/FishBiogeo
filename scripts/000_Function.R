@@ -650,25 +650,20 @@ run_null_FRed_all_realms <- function(TPD_by_eco,
 
 # --- SES and P ----------------------------------------------------------------
 
-# Two-sided permutation P: 2 * min(P upper, P lower), with
-# P upper = (1 + #null >= obs) / (B + 1) and P lower = (1 + #null <= obs) / (B + 1).
-# P is then BH-adjusted within each family of tests (null_padj).
+# P = position of the observed value in the null distribution:
+# P = (1 + #null < obs + #null == obs / 2) / (B + 1), ties counted for half.
+# P > 0.975 = higher than random, P < 0.025 = lower than random.
 
-# BH within one family of tests: call inside group_by() for several families
-null_padj <- function(p) {
-  stats::p.adjust(p, method = "BH")
+null_significant <- function(p, alpha = 0.05) {
+  !is.na(p) & (p < alpha / 2 | p > 1 - alpha / 2)
 }
 
-null_significant <- function(padj, alpha = 0.05) {
-  !is.na(padj) & padj < alpha
-}
-
-null_direction <- function(ses, padj, alpha = 0.05) {
+null_direction <- function(p, alpha = 0.05) {
   dplyr::case_when(
-    is.na(padj)                       ~ NA_character_,
-    !null_significant(padj, alpha)    ~ "Not different from random",
-    ses > 0                           ~ "Higher than random",
-    TRUE                              ~ "Lower than random"
+    is.na(p)                       ~ NA_character_,
+    !null_significant(p, alpha)    ~ "Not different from random",
+    p > 0.5                        ~ "Higher than random",
+    TRUE                           ~ "Lower than random"
   )
 }
 
@@ -696,11 +691,9 @@ perm_stats <- function(obs, rand, probs = c(0.025, 0.975)) {
   }
 
   if (!is.finite(obs) || B < 1) {
-    p_two <- NA_real_
+    p_val <- NA_real_
   } else {
-    p_upper <- (1 + sum(rand >= obs)) / (B + 1)
-    p_lower <- (1 + sum(rand <= obs)) / (B + 1)
-    p_two   <- min(1, 2 * min(p_upper, p_lower))
+    p_val <- (1 + sum(rand < obs) + sum(rand == obs) / 2) / (B + 1)
   }
 
   tibble::tibble(
@@ -710,7 +703,7 @@ perm_stats <- function(obs, rand, probs = c(0.025, 0.975)) {
     CI025Rd  = ci025,
     CI975Rd  = ci975,
     SES      = ses,
-    Pval     = p_two,
+    Pval     = p_val,
     Nreps    = B
   )
 }
@@ -730,27 +723,6 @@ perm_stats_tbl <- function(obs_vec, null_mat, probs = c(0.025, 0.975)) {
 
   out <- dplyr::bind_rows(stats_list)
   dplyr::mutate(out, usage = usages, .before = 1)
-}
-
-fdr_within_family <- function(df, p_col = "Pval", family_cols,
-                              exclude = NULL, method = "BH") {
-  stopifnot(p_col %in% names(df))
-  stopifnot(all(family_cols %in% names(df)))
-
-  keep <- if (is.null(exclude)) rep(TRUE, nrow(df)) else !as.logical(exclude)
-  keep[is.na(keep)] <- FALSE
-  keep <- keep & is.finite(df[[p_col]])
-
-  df$Padj <- NA_real_
-  if (any(keep)) {
-    sub <- df[keep, , drop = FALSE]
-    fam <- interaction(sub[family_cols], drop = TRUE, sep = "|")
-    df$Padj[keep] <- unsplit(
-      lapply(split(sub[[p_col]], fam), stats::p.adjust, method = method),
-      fam
-    )
-  }
-  df
 }
 
 angle_deg <- function(u, v) {
@@ -1143,50 +1115,26 @@ p_shared_to_long <- function(P_shared = NULL, P_non_shared = NULL, usage_col) {
     mutate(Usage = usage_col, .before = 1)
 }
 
-build_realm_species_pool <- function(dat, valid_species) {
-  pool_tbl <- dat %>%
-    dplyr::filter(!is.na(Ecoregion), Ecoregion != "") %>%
-    dplyr::filter(Species %in% valid_species) %>%
-    dplyr::distinct(Ecoregion, Species) %>%
-    dplyr::group_by(Ecoregion) %>%
-    dplyr::summarise(pool = list(unique(Species)), .groups = "drop")
-
-  stats::setNames(pool_tbl$pool, pool_tbl$Ecoregion)
+# Proportion of shared space of two TPDc given as dense probability vectors
+# over the same cells (same formulas as dissim_large)
+pair_overlap_dense <- function(a, b) {
+  both <- a > 0 & b > 0
+  O    <- sum(pmin(a[both], b[both]))
+  A    <- sum(pmax(a[both], b[both])) - O
+  B    <- sum(a[a > 0 & !both])
+  C    <- sum(b[b > 0 & !both])
+  if (1 - O == 0) return(c(P_shared = NA_real_, P_non_shared = NA_real_))
+  p_non_shared <- (2 * min(B, C)) / (A + 2 * min(B, C))
+  c(P_shared = 1 - p_non_shared, P_non_shared = p_non_shared)
 }
 
-randomize_sampUnit_within_realm <- function(sampUnit_obs, realm_pools) {
-  stopifnot(is.matrix(sampUnit_obs))
-  rn <- rownames(sampUnit_obs)
-  cn <- colnames(sampUnit_obs)
-  out <- matrix(0L, nrow = nrow(sampUnit_obs), ncol = ncol(sampUnit_obs),
-                dimnames = list(rn, cn))
-  row_sums <- rowSums(sampUnit_obs > 0)
-
-  for (i in seq_along(rn)) {
-    r <- rn[i]
-    n_i <- row_sums[i]
-    if (n_i == 0) next
-
-    pool <- realm_pools[[r]]
-    if (is.null(pool)) {
-      stop("No species pool found for realm '", r, "'.")
-    }
-    pool <- intersect(pool, cn)
-    if (length(pool) < n_i) {
-      stop("Realm '", r, "': pool size (", length(pool),
-           ") smaller than n (", n_i, "); cannot randomize without replacement.")
-    }
-
-    chosen <- sample(pool, size = n_i, replace = FALSE)
-    out[i, chosen] <- 1L
-  }
-  out
-}
-
+# Pairwise null model in the global pool of the use: for each realm pair, the
+# k species shared by the two realms, then the nA - k and nB - k species found
+# in only one of them, are drawn without replacement among the species used
+# worldwide. Richness of both realms and number of shared species are fixed.
 run_null_overlap_one_usage <- function(usage_name,
                                        sampUnit_obs,
                                        TPDs,
-                                       realm_pools,
                                        B = 999,
                                        seed = 123,
                                        verbose = TRUE) {
@@ -1212,22 +1160,46 @@ run_null_overlap_one_usage <- function(usage_name,
     )
   })
 
+  # Species x cell probabilities of the global pool, restricted to the cells it
+  # occupies (sparse, cells x species)
+  pool    <- colnames(sampUnit_obs)[colSums(sampUnit_obs) > 0]
+  tpd_sp  <- TPDs$TPDs[pool]
+  cells   <- unlist(lapply(tpd_sp, function(x) x[, "notZeroIndex"]), use.names = FALSE)
+  cell_id <- match(cells, sort(unique(cells)))
+  M <- Matrix::sparseMatrix(
+    i = cell_id,
+    j = rep(seq_along(pool), vapply(tpd_sp, nrow, integer(1))),
+    x = unlist(lapply(tpd_sp, function(x) x[, "notZeroProb"]), use.names = FALSE)
+  )
+
+  sp_obs <- lapply(realms, function(r) which(sampUnit_obs[r, pool] > 0))
+  names(sp_obs) <- realms
+  pair_n <- lapply(pairs, function(p) {
+    c(nA = length(sp_obs[[p[1]]]), nB = length(sp_obs[[p[2]]]),
+      k  = length(intersect(sp_obs[[p[1]]], sp_obs[[p[2]]])))
+  })
+
   if (verbose) {
     message("Usage: ", usage_name, " | running B = ", B,
-            " null iterations (", length(pairs), " realm pairs)")
+            " null iterations (", length(pairs), " realm pairs, pool = ",
+            length(pool), " species)")
   }
 
   null_list <- furrr::future_map(seq_len(B), function(b) {
-    sampUnit_null <- randomize_sampUnit_within_realm(sampUnit_obs, realm_pools)
-    tpdc_null     <- TPDc_large(TPDs = TPDs, sampUnit = sampUnit_null)
-    dissim_null   <- dissim_large(tpdc_null)
-
-    purrr::map_dfr(pairs, function(p) {
+    purrr::map2_dfr(pairs, pair_n, function(p, n) {
+      # draw[1:k] shared, then nA - k in A only, then nB - k in B only
+      draw <- sample.int(length(pool), n[["nA"]] + n[["nB"]] - n[["k"]])
+      sp_a <- draw[seq_len(n[["nA"]])]
+      sp_b <- draw[c(seq_len(n[["k"]]), n[["nA"]] + seq_len(n[["nB"]] - n[["k"]]))]
+      ov   <- pair_overlap_dense(
+        Matrix::rowSums(M[, sp_a, drop = FALSE]) / n[["nA"]],
+        Matrix::rowSums(M[, sp_b, drop = FALSE]) / n[["nB"]]
+      )
       tibble::tibble(
         Community_1  = p[1],
         Community_2  = p[2],
-        P_shared     = dissim_null$communities$P_shared[p[1], p[2]],
-        P_non_shared = dissim_null$communities$P_non_shared[p[1], p[2]]
+        P_shared     = ov[["P_shared"]],
+        P_non_shared = ov[["P_non_shared"]]
       )
     })
   }, .options = furrr::furrr_options(seed = seed))
@@ -1270,7 +1242,6 @@ summarize_null_overlap <- function(res) {
 run_null_overlap_all_usages <- function(target_uses,
                                         results_by_usage,
                                         TPDs,
-                                        realm_pools,
                                         B = 999,
                                         seed = 123,
                                         n_cores = NULL,
@@ -1297,7 +1268,6 @@ run_null_overlap_all_usages <- function(target_uses,
       usage_name   = u,
       sampUnit_obs = sampUnit_obs,
       TPDs         = TPDs,
-      realm_pools  = realm_pools,
       B            = B,
       seed         = usage_seed,
       verbose      = verbose
@@ -2066,7 +2036,7 @@ make_p3_group <- function(axes_subset, plot_df, world_means, direction_df, palet
   ) %>%
     patchwork::wrap_plots(ncol = 1) +
     patchwork::plot_annotation(
-      caption = "Filled point = different from the null model (two-sided P, BH < 0.05); ▲ higher / ▼ lower than expected.",
+      caption = "Filled point = different from the null model (P > 0.975 or P < 0.025); ▲ higher / ▼ lower than expected.",
       theme = theme(plot.caption = element_text(size = 9, color = "grey40", hjust = 0))
     )
 }
@@ -2503,14 +2473,14 @@ get_centered_limits <- function(contours_all, pc_set_name, pad_frac = 0.05) {
   list(xlim = c(-m, m), ylim = c(-m, m))
 }
 
-# 4D core test (08) written under each morphospace (P adjusted with BH)
-core_stats_label <- function(pct, ses, padj) {
+# 4D core test (08) written under each morphospace
+core_stats_label <- function(pct, ses, p) {
   ses_txt <- ifelse(is.finite(ses), sprintf("%.1f", ses), "n.a.")
-  p_txt   <- ifelse(padj < 0.001, "P(BH) < 0.001", paste("P(BH) =", fmt_p(padj)))
+  p_txt   <- ifelse(p < 0.001, "P < 0.001", paste("P =", fmt_p(p)))
   sprintf("Core 4D = %.2f%%\nSES = %s   %s", pct, ses_txt, p_txt)
 }
 
-# Ridges of one use (rows = axes), x limits of the morphospace, dashed line on 0
+# Ridges of one use (rows = axes), x limits of the morphospace, vertical line on 0
 # and a small triangle at the right end of the ridges whose mean differs from the null model
 plot_core_ridges_use <- function(df_long_in, world_long_in, use_name, axis_levels, realm_levels,
                                  palette, lims, core_bands, mean_ses, style, base_size = 6) {
@@ -2520,10 +2490,10 @@ plot_core_ridges_use <- function(df_long_in, world_long_in, use_name, axis_level
     axis_levels, realm_levels, use_name, palette,
     base_size = base_size, ridge_linewidth = style$ridge_linewidth,
     world_linewidth = style$world_linewidth,
-    core_bands = core_bands %>% filter(use == use_name),
+    core_bands = if (!is.null(core_bands)) core_bands %>% filter(use == use_name),
     band_fill = style$band_fill, band_alpha = style$band_alpha
   ) +
-    geom_vline(xintercept = 0, linetype = "dashed",
+    geom_vline(xintercept = 0, linetype = style$zero_linetype,
                colour = style$zero_col, linewidth = style$zero_linewidth) +
     scale_x_continuous(expand = expansion(0)) +
     coord_cartesian(xlim = lims$xlim, clip = "off")
@@ -2693,7 +2663,7 @@ panel_title <- function(txt) {
 }
 
 # SES lollipops per realm x use; one symbol per null model (df$Model), the
-# models of a realm offset vertically. Filled symbol = BH-adjusted P < 0.05.
+# models of a realm offset vertically. Filled symbol = P > 0.975 or P < 0.025.
 plot_ses_models <- function(df, palette, palette_dark, use_order,
                             shapes = c(Global = 21, Realm = 22),
                             offset = 0.18, col_stem = "grey75") {
@@ -2702,7 +2672,7 @@ plot_ses_models <- function(df, palette, palette_dark, use_order,
 
   df <- df %>%
     mutate(
-      Significant = null_significant(Padj),
+      Significant = null_significant(P),
       point_fill  = if_else(Significant, as.character(Realm), NA_character_),
       y           = match(as.character(Realm), realm_lv) +
                       offset * (length(models) + 1 - 2 * match(Model, models)),

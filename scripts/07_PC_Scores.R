@@ -12,7 +12,7 @@ GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-use_order <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish")
 
 realm_order <- c(
   "World",
@@ -187,7 +187,6 @@ kw_between_realms <- realm_input %>%
   group_by(use, axis) %>%
   group_modify(~ .kw_on_grp(.x)) %>%
   ungroup() %>%
-  mutate(Padj = stats::p.adjust(Pval, method = "BH")) %>%
   arrange(axis, use)
 
 print(kw_between_realms, n = Inf)
@@ -195,9 +194,6 @@ print(kw_between_realms, n = Inf)
 pairwise_realms <- realm_input %>%
   group_by(use, axis) %>%
   group_modify(~ .pairwise_wilcox_on_grp(.x, min_n = MIN_N)) %>%
-  ungroup() %>%
-  group_by(use, axis) %>%
-  mutate(Padj = stats::p.adjust(Pval, method = "BH")) %>%
   ungroup() %>%
   mutate(effect = .cliff_label(cliff_delta)) %>%
   arrange(axis, use, group1, group2)
@@ -215,7 +211,6 @@ kw_between_uses <- use_input %>%
   group_by(realm, axis) %>%
   group_modify(~ .kw_on_grp(.x)) %>%
   ungroup() %>%
-  mutate(Padj = stats::p.adjust(Pval, method = "BH")) %>%
   arrange(axis, realm)
 
 print(kw_between_uses, n = Inf)
@@ -223,9 +218,6 @@ print(kw_between_uses, n = Inf)
 pairwise_uses <- use_input %>%
   group_by(realm, axis) %>%
   group_modify(~ .pairwise_wilcox_on_grp(.x, min_n = MIN_N)) %>%
-  ungroup() %>%
-  group_by(realm, axis) %>%
-  mutate(Padj = stats::p.adjust(Pval, method = "BH")) %>%
   ungroup() %>%
   mutate(effect = .cliff_label(cliff_delta)) %>%
   arrange(axis, realm, group1, group2)
@@ -260,9 +252,6 @@ realm_vs_rest <- realm_input %>%
       out
     })
   }) %>%
-  ungroup() %>%
-  group_by(use, axis) %>%
-  mutate(Padj = stats::p.adjust(Pval, method = "BH")) %>%
   ungroup() %>%
   mutate(
     realm  = factor(realm, levels = names(eco_palette)),
@@ -351,19 +340,9 @@ null_mean_scores <- purrr::map_dfr(names(realm_pools_mean), function(r) {
 
 null_mean_scores <- null_mean_scores %>%
   mutate(
-    FDR_family = if_else(
-      realm == "World",
-      "World (all tests)",
-      paste0("Realms | ", as.character(use), " | ", as.character(axis))
-    )
-  ) %>%
-  group_by(FDR_family) %>%
-  mutate(Padj = null_padj(Pval)) %>%
-  ungroup() %>%
-  mutate(
-    Significant = null_significant(Padj),
+    Significant = null_significant(Pval),
     Direction = dplyr::recode(
-      null_direction(SES, Padj),
+      null_direction(Pval),
       "Higher than random" = "Higher than expected",
       "Lower than random"  = "Lower than expected"
     )
@@ -379,21 +358,12 @@ print(
   n = Inf
 )
 
-## --- (f) Null model on the dispersion of mean PC scores among realms ---------
+## --- (f) Shift of the realm means from 0 -------------------------------------
 
-# Dispersion = mean distance of the realm means to their centroid, on each axis
-# and in the PC1-PC4 space. Null: in each realm, n_used species drawn at random
-# from the regional pool. SES < 0 = realms more similar than expected.
+# One-sample t-test of the realm means against 0 (centre of the global morphospace),
+# one realm = one replicate. The sign of the mean gives the side of 0.
 
-realm_dispersion <- function(means_mat) {
-  centred <- sweep(means_mat, 2, colMeans(means_mat))
-  c(
-    apply(abs(centred), 2, mean),
-    "PC1-PC4" = mean(sqrt(rowSums(centred^2)))
-  )
-}
-
-null_dispersion <- purrr::map_dfr(use_order, function(u) {
+realm_shift <- purrr::map_dfr(use_order, function(u) {
 
   sp_u <- purrr::map(names(eco_palette), function(r) {
     used_sets %>%
@@ -405,46 +375,37 @@ null_dispersion <- purrr::map_dfr(use_order, function(u) {
     setNames(names(eco_palette)) %>%
     purrr::keep(~ length(.x) >= MIN_N)
 
-  realms_u <- names(sp_u)
-
-  obs_means <- t(vapply(realms_u, function(r) colMeans(scores_mat_plot[sp_u[[r]], , drop = FALSE]),
+  means_mat <- t(vapply(names(sp_u), function(r) colMeans(scores_mat_plot[sp_u[[r]], , drop = FALSE]),
                         numeric(ncol(scores_mat_plot))))
-  obs <- realm_dispersion(obs_means)
 
-  set.seed(realm_seed_from_name(SEED_MEAN, paste0(u, "_dispersion")))
-  null_mat <- vapply(seq_len(B_REPS_MEAN), function(b) {
-    rand_means <- t(vapply(realms_u, function(r) {
-      colMeans(scores_mat_plot[sample(realm_pools_mean[[r]], length(sp_u[[r]])), , drop = FALSE])
-    }, numeric(ncol(scores_mat_plot))))
-    realm_dispersion(rand_means)
-  }, numeric(length(obs)))
-
-  purrr::map_dfr(seq_along(obs), function(j) {
-    perm_stats(obs = obs[[j]], rand = null_mat[j, ]) %>%
-      transmute(
-        use = u, axis = names(obs)[j], n_realms = length(realms_u),
-        Observed, MeanRd, SdRd, CI025Rd, CI975Rd, SES, Pval, Nreps
-      )
+  purrr::map_dfr(colnames(means_mat), function(ax) {
+    x  <- means_mat[, ax]
+    tt <- t.test(x, mu = 0)
+    tibble(
+      use = u, axis = ax, n_realms = length(x),
+      Mean  = unname(tt$estimate),
+      CI025 = tt$conf.int[1],
+      CI975 = tt$conf.int[2],
+      t     = unname(tt$statistic),
+      df    = unname(tt$parameter),
+      Pval  = tt$p.value,
+      n_pos = sum(x > 0)
+    )
   })
 }) %>%
   mutate(
-    use  = factor(use, levels = use_order),
-    axis = factor(axis, levels = c(axes_all, "PC1-PC4"))
-  ) %>%
-  group_by(axis) %>%
-  mutate(Padj = null_padj(Pval)) %>%
-  ungroup() %>%
-  mutate(
-    Significant = null_significant(Padj),
-    Direction = dplyr::recode(
-      null_direction(SES, Padj),
-      "Higher than random" = "More dispersed than expected",
-      "Lower than random"  = "Less dispersed than expected"
+    use         = factor(use, levels = use_order),
+    axis        = factor(axis, levels = axes_all),
+    Significant = Pval < 0.05,
+    Direction   = case_when(
+      !Significant ~ "Not different from 0",
+      Mean > 0     ~ "Positive",
+      TRUE         ~ "Negative"
     )
   ) %>%
   arrange(axis, use)
 
-print(null_dispersion, n = Inf)
+print(realm_shift, n = Inf)
 
 ## --- (g) Tables --------------------------------------------------------------
 
@@ -471,7 +432,6 @@ kw_realms_table <- kw_between_realms %>%
     `Kruskal H` = round(H, 2),
     df          = df,
     p           = fmt_p(Pval),
-    `p (BH)`    = fmt_p(Padj),
     `eta2 (H)`  = round(eta2_H, 4)
   )
 
@@ -484,7 +444,6 @@ kw_uses_table <- kw_between_uses %>%
     `Kruskal H` = round(H, 2),
     df          = df,
     p           = fmt_p(Pval),
-    `p (BH)`    = fmt_p(Padj),
     `eta2 (H)`  = round(eta2_H, 4)
   )
 
@@ -500,7 +459,6 @@ pairwise_realms_table <- pairwise_realms %>%
     `Mean 2`      = round(mean2, 3),
     `Mean diff`   = round(delta_mean, 3),
     p             = fmt_p(Pval),
-    `p (BH)`      = fmt_p(Padj),
     `Cliff delta` = round(cliff_delta, 3),
     `Effect size` = effect
   )
@@ -517,7 +475,6 @@ pairwise_uses_table <- pairwise_uses %>%
     `Mean 2`      = round(mean2, 3),
     `Mean diff`   = round(delta_mean, 3),
     p             = fmt_p(Pval),
-    `p (BH)`      = fmt_p(Padj),
     `Cliff delta` = round(cliff_delta, 3),
     `Effect size` = effect
   )
@@ -533,7 +490,6 @@ realm_vs_rest_table <- realm_vs_rest %>%
     `Mean rest`   = round(mean_rest, 3),
     `Mean diff`   = round(delta_mean, 3),
     p             = fmt_p(Pval),
-    `p (BH)`      = fmt_p(Padj),
     `Cliff delta` = round(cliff_delta, 3),
     `Effect size` = effect
   )
@@ -552,8 +508,6 @@ null_mean_table <- null_mean_scores %>%
     `Null CI 97.5%`  = round(CI975Rd, 3),
     SES              = round(SES, 2),
     P                = fmt_p(Pval),
-    `P (BH)`         = fmt_p(Padj),
-    `FDR family`     = FDR_family,
     Direction        = Direction,
     B                = Nreps
   )
@@ -572,22 +526,23 @@ null_mean_table_science <- null_mean_scores %>%
     `Observed mean`      = fmt_2(Observed),
     `Null mean [95% CI]` = paste0(fmt_2(MeanRd), " [", fmt_2(CI025Rd), ", ", fmt_2(CI975Rd), "]"),
     SES                  = fmt_2(SES),
-    `Adjusted P`         = fmt_p(Padj)
+    P                    = fmt_p(Pval)
   )
 
-null_dispersion_table_science <- null_dispersion %>%
-  filter(!is.na(Pval)) %>%
-  arrange(axis, use) %>%
+realm_shift_table_science <- realm_shift %>%
   transmute(
-    Axis                       = as.character(axis),
-    Use                        = as.character(use),
-    `Observed dispersion`      = fmt_2(Observed),
-    `Null dispersion [95% CI]` = paste0(fmt_2(MeanRd), " [", fmt_2(CI025Rd), ", ", fmt_2(CI975Rd), "]"),
-    SES                        = fmt_2(SES),
-    `Adjusted P`               = fmt_p(Padj)
+    Axis                            = as.character(axis),
+    Use                             = as.character(use),
+    `n realms`                      = n_realms,
+    `Mean of realm means [95% CI]`  = paste0(fmt_2(Mean), " [", fmt_2(CI025), ", ", fmt_2(CI975), "]"),
+    t                               = fmt_2(t),
+    df                              = df,
+    P                               = fmt_p(Pval),
+    Direction                       = Direction,
+    `Realms > 0 / < 0`              = paste0(n_pos, " / ", n_realms - n_pos)
   )
 
-print(null_dispersion_table_science, n = Inf, width = Inf)
+print(realm_shift_table_science, n = Inf, width = Inf)
 
 # --- Figure -------------------------------------------------------------------
 
@@ -683,8 +638,8 @@ readr::write_csv(pairwise_uses_table,   "output/mean_PC_pairwise_uses.csv", na =
 readr::write_csv(realm_vs_rest_table,   "output/mean_PC_realm_vs_rest.csv", na = "")
 readr::write_csv(null_mean_table,       "output/mean_PC_null_model.csv", na = "")
 readr::write_csv(null_mean_table_science, "output/mean_PC_null_model_science.csv", na = "")
-readr::write_csv(null_dispersion,       "output/mean_PC_dispersion_null_model.csv", na = "")
-readr::write_csv(null_dispersion_table_science, "output/mean_PC_dispersion_null_model_science.csv", na = "")
+readr::write_csv(realm_shift,           "output/mean_PC_realm_shift_ttest.csv", na = "")
+readr::write_csv(realm_shift_table_science, "output/mean_PC_realm_shift_ttest_science.csv", na = "")
 
 out_dir <- "figures/FigS03"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)

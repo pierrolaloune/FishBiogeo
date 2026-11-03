@@ -12,7 +12,7 @@ GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-usage_cols <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+usage_cols <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish")
 
 pc_sets <- list(
   PC1PC2 = c(1, 2),

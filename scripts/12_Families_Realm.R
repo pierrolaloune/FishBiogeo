@@ -157,12 +157,7 @@ endemic_null_stats <- endemic_families %>%
   ) %>%
   mutate(stats = purrr::map2(pct_endemic, rand, perm_stats)) %>%
   select(Realm, stats) %>%
-  unnest(stats) %>%
-  # BH family: the six realms, "All realms" apart
-  group_by(fdr_family = Realm == "All realms") %>%
-  mutate(Padj = null_padj(Pval)) %>%
-  ungroup() %>%
-  select(-fdr_family)
+  unnest(stats)
 
 endemic_families_table <- endemic_families_table %>%
   left_join(
@@ -172,8 +167,7 @@ endemic_families_table <- endemic_families_table %>%
         `Null mean % endemic`  = round(MeanRd, 1),
         `Null 95% CI`          = sprintf("%.1f - %.1f", CI025Rd, CI975Rd),
         SES                    = round(SES, 2),
-        P                      = signif(Pval, 3),
-        `P (BH)`               = signif(Padj, 3)
+        P                      = signif(Pval, 3)
       ),
     by = "Realm"
   )

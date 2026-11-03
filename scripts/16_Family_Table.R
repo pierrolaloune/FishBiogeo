@@ -13,7 +13,7 @@ FishMorph_Traits   <- as.data.frame(readRDS("dataPrepared/FishMORPH_Traits.rds")
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-use_order <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish")
 
 realm_order <- c(
   "Afrotropic",
