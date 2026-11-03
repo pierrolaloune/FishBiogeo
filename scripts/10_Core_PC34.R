@@ -19,7 +19,7 @@ mean_pc_null       <- readr::read_csv("output/mean_PC_null_model.csv", show_col_
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-use_order   <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order   <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish")
 realm_order <- names(eco_palette)
 PC_SET      <- "PC3PC4"
 PC_AXES     <- c(3, 4)   # axes of PC_SET
@@ -59,6 +59,7 @@ RIDGE_STYLE <- list(
   band_alpha      = 0.55,
   zero_col        = "grey35",
   zero_linewidth  = 0.25,
+  zero_linetype   = "dashed",
   tri_size        = 0.8,
   tri_dx          = 0.3,    # PC units right of the ridge end
   tri_nudge       = 0.25,   # above the realm baseline
@@ -184,7 +185,7 @@ print(core_use_realm %>% select(Usage, Realm, n_used, n_sp_core, pct_sp_core), n
 # Same 4D test as in 09 (independent of the plane shown); threshold table saved by 09
 core_4d_labels <- core_tpd %>%
   filter(Space == CORE_4D_SPACE, abs(Quantile - CORE_4D_QUANT) < 1e-9) %>%
-  mutate(label = core_stats_label(Observed, SES, Padj)) %>%
+  mutate(label = core_stats_label(Observed, SES, Pval)) %>%
   { setNames(.$label, as.character(.$Usage)) }
 
 # --- Mean PC scores null model (07) ------------------------------------------
@@ -206,7 +207,7 @@ mean_pc_table <- mean_pc %>%
     `Observed mean`           = sprintf("%.2f", `Mean observed`),
     `Expected mean [95% CI]`  = sprintf("%.2f [%.2f, %.2f]", `Mean null`, `Null CI 2.5%`, `Null CI 97.5%`),
     SES                       = if_else(is.finite(SES), sprintf("%.1f", SES), NA_character_),
-    `P (BH)`                  = as.character(`P (BH)`)
+    P                         = as.character(P)
   )
 
 print(mean_pc_table, n = Inf, width = Inf)

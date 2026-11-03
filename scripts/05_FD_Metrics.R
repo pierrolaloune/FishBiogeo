@@ -20,12 +20,12 @@ GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds") %>%
 
 realm_order <- c("Neotropic", "Afrotropic", "Indo-Malay", "Australasia",
                  "Nearctic", "Palearctic")
-usage_order <- c("All uses", "Game fish", "Aquarium", "Aquaculture",
+usage_order <- c("All uses", "Game fish", "Aquaculture", "Aquarium",
                  "Fisheries")
 
 B_REPS    <- 999
 SEED      <- 123
-FRED_FILE <- sprintf("output/SES_FRed_B%d.rds", B_REPS)
+FRED_FILE <- sprintf("output/SES_FRed_B%d_Pq.rds", B_REPS)   # Pq = quantile P (perm_stats)
 
 ## --- (b) Filter --------------------------------------------------------------
 
@@ -102,18 +102,11 @@ final_table <- FD_obs %>%
     Realm = factor(Realm, levels = realm_order),
     Usage = factor(Usage, levels = usage_order)
   ) %>%
-  # BH family: one per metric, the four uses together, "All uses" apart
-  group_by(fdr_family = Usage == "All uses") %>%
-  mutate(
-    FRic_padj = null_padj(FRic_p),
-    FRed_padj = null_padj(FRed_p)
-  ) %>%
-  ungroup() %>%
   arrange(Realm, Usage) %>%
   select(Realm, Usage, n,
-         FRic, FRic_pct, FRic_pct_glob, FRic_SES, FRic_p, FRic_padj,
+         FRic, FRic_pct, FRic_pct_glob, FRic_SES, FRic_p,
          FEve, FDiv,
-         FRed, FRed_SES, FRed_p, FRed_padj)
+         FRed, FRed_SES, FRed_p)
 
 print(final_table, n = Inf, width = Inf)
 

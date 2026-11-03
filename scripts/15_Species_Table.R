@@ -31,8 +31,8 @@ target_traits <- c("es", "ep", "ms", "mp", "elo", "wid",
 realm_order <- c("Neotropic", "Afrotropic", "Indo-Malay", "Australasia",
                  "Nearctic", "Palearctic")
 
-use_cols   <- c("Fisheries", "Aquaculture", "Aquarium", "game_fish", "all_uses")
-use_labels <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish", "All uses")
+use_cols   <- c("Fisheries", "Aquarium", "Aquaculture", "game_fish", "all_uses")
+use_labels <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish", "All uses")
 
 POOL_LABEL <- "All species"
 

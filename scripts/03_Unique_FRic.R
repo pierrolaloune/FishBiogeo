@@ -24,7 +24,7 @@ realm_order <- c(
   "Neotropic",
   "Palearctic"
 )
-usage_order <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish", "All uses")
+usage_order <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish", "All uses")
 
 N_REPS <- 999
 SEED   <- 123
@@ -146,16 +146,10 @@ realm_usage_uniqueness <- realm_usage_uniqueness %>%
     P_unique          = purrr::map_dbl(stats, "Pval")
   ) %>%
   select(-null_mean, -null_sd, -null_vals, -stats) %>%
-  # BH family: the four uses of Fig. 1 together, "All uses" apart
-  group_by(fdr_family = Usage == "All uses") %>%
-  mutate(Padj_unique = null_padj(P_unique)) %>%
-  ungroup() %>%
-  select(-fdr_family) %>%
   mutate(
     SES_unique  = round(SES_unique, 3),
-    dir_unique  = null_direction(SES_unique, Padj_unique),
-    P_unique    = round(P_unique, 4),
-    Padj_unique = round(Padj_unique, 4)
+    dir_unique  = null_direction(P_unique),
+    P_unique    = round(P_unique, 4)
   )
 
 ## --- (c) Uniqueness vs the other realms' whole fauna -------------------------
@@ -168,12 +162,7 @@ uniqueness_fauna <- purrr::map_dfr(usage_order, ~ null_unique_vs_fauna(
     Realm = factor(Realm, levels = realm_order),
     Usage = factor(Usage, levels = usage_order)
   ) %>%
-  # BH family: the four uses of Fig. 1 together, "All uses" apart
-  group_by(fdr_family = Usage == "All uses") %>%
-  mutate(Padj_fauna = null_padj(P_fauna)) %>%
-  ungroup() %>%
-  select(-fdr_family) %>%
-  mutate(dir_fauna = null_direction(SES_fauna, Padj_fauna)) %>%
+  mutate(dir_fauna = null_direction(P_fauna)) %>%
   arrange(Usage, Realm)
 
 ## --- (d) Null Uni, draws in the regional pool --------------------------------
@@ -210,12 +199,7 @@ uniqueness_regional <- realm_usage_uniqueness %>%
     P_regional          = purrr::map_dbl(stats, "Pval")
   ) %>%
   select(-null_mean, -null_sd, -null_vals, -stats) %>%
-  # BH family: the four uses of Fig. 1 together, "All uses" apart
-  group_by(fdr_family = Usage == "All uses") %>%
-  mutate(Padj_regional = null_padj(P_regional)) %>%
-  ungroup() %>%
-  select(-fdr_family) %>%
-  mutate(dir_regional = null_direction(SES_regional, Padj_regional)) %>%
+  mutate(dir_regional = null_direction(P_regional)) %>%
   arrange(Usage, Realm)
 
 ## --- (e) Unique species ------------------------------------------------------
@@ -295,8 +279,7 @@ fric_uni_fauna_table <- uniqueness_fauna %>%
     `Null mean (%)` = round(null_mean_fauna, 1),
     `Null 95% CI`   = sprintf("%.1f - %.1f", null_CI025_fauna, null_CI975_fauna),
     SES             = round(SES_fauna, 2),
-    P               = fmt_p(P_fauna),
-    `P (BH)`        = fmt_p(Padj_fauna)
+    P               = fmt_p(P_fauna)
   )
 
 ## --- (c) Observed vs null, regional pool -------------------------------------
@@ -322,8 +305,7 @@ fric_uni_regional_table <- uniqueness_regional %>%
     `Null mean (%)` = round(null_mean_regional, 1),
     `Null 95% CI`   = sprintf("%.1f - %.1f", null_CI025_regional, null_CI975_regional),
     SES             = round(SES_regional, 2),
-    P               = fmt_p(P_regional),
-    `P (BH)`        = fmt_p(Padj_regional)
+    P               = fmt_p(P_regional)
   )
 
 ## --- (d) Table ---------------------------------------------------------------
@@ -339,8 +321,7 @@ fric_uni_table <- realm_usage_uniqueness %>%
     `Null mean (%)` = round(null_mean_unique, 1),
     `Null 95% CI`   = sprintf("%.1f - %.1f", null_CI025_unique, null_CI975_unique),
     SES             = round(SES_unique, 2),
-    P               = fmt_p(P_unique),
-    `P (BH)`        = fmt_p(Padj_unique)
+    P               = fmt_p(P_unique)
   )
 
 # --- Save ---------------------------------------------------------------------

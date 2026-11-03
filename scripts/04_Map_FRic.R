@@ -16,7 +16,7 @@ GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds") %>%
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-use_order     <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order     <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish")
 use_order_all <- c(use_order, "All uses")  # "All uses" includes Bait
 
 eco_dark <- setNames(
@@ -78,12 +78,7 @@ cell_volume <- tpd_trait$data$cell_volume
 null_fric_global <- null_fric_global_pool(
   eco_usage, use_order_all, names(eco_palette), sp_indices, cell_volume,
   n_reps = n_reps, seed = seed_fric
-) %>%
-  # BH family: the four uses of Fig. 1 together, "All uses" apart
-  group_by(fdr_family = Usage == "All uses") %>%
-  mutate(Padj_FRic = null_padj(P_FRic)) %>%
-  ungroup() %>%
-  select(-fdr_family)
+)
 
 # --- Uniqueness null model (Uni) ----------------------------------------------
 
@@ -128,12 +123,7 @@ realm_usage_uniqueness <- purrr::map_dfr(use_order_all, function(u) {
         P_unique          = Pval
       )
   })
-}) %>%
-  # BH family: the four uses of Fig. 1 together, "All uses" apart
-  group_by(fdr_family = Usage == "All uses") %>%
-  mutate(Padj_unique = null_padj(P_unique)) %>%
-  ungroup() %>%
-  select(-fdr_family)
+})
 
 fric_glob_table <- null_fric_global %>%
   arrange(factor(Usage, levels = use_order_all), factor(Realm, levels = names(eco_palette))) %>%
@@ -146,8 +136,7 @@ fric_glob_table <- null_fric_global %>%
     `Null mean (%)` = round(pct_FRic_null_mean, 1),
     `Null 95% CI`   = sprintf("%.1f - %.1f", pct_FRic_CI025, pct_FRic_CI975),
     SES             = round(SES_FRic, 2),
-    P               = fmt_p(P_FRic),
-    `P (BH)`        = fmt_p(Padj_FRic)
+    P               = fmt_p(P_FRic)
   )
 
 ## --- (a) Uni + Glob table ----------------------------------------------------
@@ -160,14 +149,14 @@ fric_uni_glob_table <- bind_rows(
       Usage = as.character(Usage), Realm = as.character(Realm), Metric = "Uni", n_sp,
       obs = pct_unique_realm, null_mean = null_mean_unique,
       ci025 = null_CI025_unique, ci975 = null_CI975_unique,
-      SES = SES_unique, Padj = Padj_unique
+      SES = SES_unique, P = P_unique
     ),
   null_fric_global %>%
     transmute(
       Usage, Realm, Metric = "Glob", n_sp,
       obs = pct_FRic_obs, null_mean = pct_FRic_null_mean,
       ci025 = pct_FRic_CI025, ci975 = pct_FRic_CI975,
-      SES = SES_FRic, Padj = Padj_FRic
+      SES = SES_FRic, P = P_FRic
     )
 ) %>%
   filter(Realm %in% names(eco_palette)) %>%
@@ -182,7 +171,7 @@ fric_uni_glob_table <- bind_rows(
     `Null mean (%)` = round(null_mean, 1),
     `Null 95% CI`   = sprintf("%.1f - %.1f", ci025, ci975),
     SES             = round(SES, 2),
-    `P (BH)`        = fmt_p(Padj)
+    P               = fmt_p(P)
   )
 
 # --- SES table ----------------------------------------------------------------
@@ -190,7 +179,7 @@ fric_uni_glob_table <- bind_rows(
 ses_table <- realm_usage_uniqueness %>%
   mutate(Realm = as.character(Realm), Usage = as.character(Usage)) %>%
   filter(Usage %in% use_order) %>%
-  select(Realm, Usage, pct_total, pct_unique, pct_unique_realm, SES_unique, P_unique, Padj_unique) %>%
+  select(Realm, Usage, pct_total, pct_unique, pct_unique_realm, SES_unique, P_unique) %>%
   left_join(null_fric_global, by = c("Realm", "Usage")) %>%
   left_join(td_realm_usage %>% select(Realm, Usage, n_global, pct_TD), by = c("Realm", "Usage"))
 
@@ -302,11 +291,11 @@ for (i in seq_len(nrow(anchors))) {
 
 # FRic = squares, uniqueness = circles
 p_ses_glob <- plot_ses_models(
-  ses_table %>% transmute(Realm, Usage, Model = "Global", SES = SES_FRic, Padj = Padj_FRic),
+  ses_table %>% transmute(Realm, Usage, Model = "Global", SES = SES_FRic, P = P_FRic),
   eco_palette, eco_dark, use_order, shapes = c(Global = 22), col_stem = col_stem
 )
 p_ses_uni  <- plot_ses_models(
-  ses_table %>% transmute(Realm, Usage, Model = "Global", SES = SES_unique, Padj = Padj_unique),
+  ses_table %>% transmute(Realm, Usage, Model = "Global", SES = SES_unique, P = P_unique),
   eco_palette, eco_dark, use_order, col_stem = col_stem
 )
 

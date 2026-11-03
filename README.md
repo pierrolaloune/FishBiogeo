@@ -107,11 +107,11 @@ source("scripts/000_Run_All.R")
 
 The console prints `Running scripts/...` at the start of each script. Messages such as `Picking joint bandwidth of ...` or the `sf` note on planar coordinates are expected. Most scripts run in under a minute.
 
-> **Cached null models [LONG].** The three slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 05), `output/core_tpd_null_B999.rds` (script 08) and `output/overlap_ecoregion_ses_pvalues.rds` (script 11), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the three files before Step 4. They run in parallel on all CPU cores but two.
+> **Cached null models [LONG].** The three slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 05), `output/core_tpd_null_B999.rds` (script 08) and `output/overlap_ses_pairwise_B999.rds` (script 11), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the three files before Step 4. They run in parallel on all CPU cores but two.
 >
 > **Same results at every run.** Every null model uses a fixed seed.
 >
-> **P-values of the null models.** All null models use a two-sided permutation P: P = 2 × min[(1 + n null ≥ observed) / (999 + 1), (1 + n null ≤ observed) / (999 + 1)], adjusted with Benjamini-Hochberg within each family of tests. An observed value differs from random when the adjusted P < 0.05; it is higher than random when SES > 0 and lower when SES < 0. Families: the realm x use tests of one metric (four uses together, "All uses" apart) for Fig. 1 and Table 1; the four uses for the core of Fig. 2; the 15 realm pairs of one use for Fig. 3; the six realms for Fig. 4; the six realms of one use and one axis for the mean PC scores (script 07); the four uses of one axis for their dispersion among realms (script 07). The classical tests of script 07 (Kruskal-Wallis, Wilcoxon) are also BH-adjusted.
+> **P-values of the null models.** All null models use the position of the observed value in the null distribution: P = (1 + n null < observed + n null = observed / 2) / (999 + 1), ties counted for half. P > 0.975 means the observed value is higher than random, P < 0.025 lower than random. No multiple-testing adjustment is applied. The classical tests of script 07 (Kruskal-Wallis, Wilcoxon) report raw P values.
 >
 > **No internet needed** once the packages are installed. PhyloPic is only queried if an image listed in `phylopic_manifest.csv` is missing from `phylopic_silhouettes.rds`.
 
@@ -152,10 +152,11 @@ Tables and R objects are written to `output/`. Figures of the paper are written 
 | Fig. 2 | 4D common core against random draws within each realm, at the 90, 95 and 99% thresholds | `output/morphospace_core_4D_threshold.csv` | 09 (from 08) |
 | Fig. 2 | Mean PC1-PC2 scores against random draws within each realm | `output/morphospace_mean_PC_SES_PC1PC2.csv` | 09 (from 07) |
 | Supplementary | Same as Fig. 2 on PC3-PC4 | `output/morphospace_*_PC3PC4.csv` | 10 |
-| Fig. 3 | Functional overlap between realms, null model | `output/overlap_ecoregion_ses_pvalues.csv` | 11 |
+| Fig. 3 | Functional overlap between realms, null model (each realm pair drawn among the species used worldwide, same number of species per realm and of shared species) | `output/overlap_ecoregion_ses_pvalues.csv` | 11 |
+| Fig. 3 | Share of the global morphospace of each use occupied by each realm | `output/overlap_node_pct_global_science.csv` | 11 |
 | Fig. 4 | Main and endemic families per realm | `output/top_families_by_realm.csv`, `output/Supplementary_Table_Endemic_Families_byRealm.csv` | 12 |
 | Supplementary | Distribution and mean PC scores of used species | `output/skew_kurt_*.csv`, `output/mean_PC_*.csv` | 07 |
-| Fig. 2 | Dispersion of the mean PC scores among realms against random draws within each realm | `output/mean_PC_dispersion_null_model.csv` | 07 |
+| Fig. 2 | Shift of the realm mean PC scores from 0, one-sample t-test (one realm = one replicate) | `output/mean_PC_realm_shift_ttest*.csv` | 07 |
 | Supplementary | Body length and mass of used species against their regional pool, in SD units | `output/body_size_z_*.csv` | 14 |
 | Supplementary | Species per use x realm | `output/Table_S03_*.csv` | 15 |
 | Supplementary | Families per realm x use | `output/Supplementary_Table_Families_byRealm*.csv` | 16 |

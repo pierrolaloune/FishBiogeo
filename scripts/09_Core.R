@@ -17,7 +17,7 @@ mean_pc_null       <- readr::read_csv("output/mean_PC_null_model.csv", show_col_
 
 ## --- (a) Parameters ----------------------------------------------------------
 
-use_order   <- c("Fisheries", "Aquaculture", "Aquarium", "Game fish")
+use_order   <- c("Fisheries", "Aquarium", "Aquaculture", "Game fish")
 realm_order <- names(eco_palette)
 PC_SET      <- "PC1PC2"
 PC_AXES     <- c(1, 2)   # axes of PC_SET
@@ -55,8 +55,9 @@ RIDGE_STYLE <- list(
   world_linewidth = 0.25,
   band_fill       = "grey75",
   band_alpha      = 0.55,
-  zero_col        = "grey35",
-  zero_linewidth  = 0.25,
+  zero_col        = "black",
+  zero_linewidth  = 0.5,
+  zero_linetype   = "solid",
   tri_size        = 0.8,
   tri_dx          = 0.3,    # PC units right of the ridge end
   tri_nudge       = 0.25,   # above the realm baseline
@@ -193,7 +194,7 @@ core_4d_table <- core_4d %>%
     `Observed (%)`          = sprintf("%.2f", Observed),
     `Expected (%) [95% CI]` = sprintf("%.2f [%.2f, %.2f]", MeanRd, CI025Rd, CI975Rd),
     SES                     = if_else(is.finite(SES), sprintf("%.1f", SES), NA_character_),
-    `P (BH)`                = fmt_p(Padj)
+    P                       = fmt_p(Pval)
   )
 
 print(core_4d_table, n = Inf, width = Inf)
@@ -202,7 +203,7 @@ print(core_4d_table, n = Inf, width = Inf)
 
 core_4d_labels <- core_4d %>%
   filter(abs(Quantile - CORE_4D_QUANT) < 1e-9) %>%
-  mutate(label = core_stats_label(Observed, SES, Padj)) %>%
+  mutate(label = core_stats_label(Observed, SES, Pval)) %>%
   { setNames(.$label, as.character(.$Usage)) }
 
 # --- Mean PC scores null model (07) ------------------------------------------
@@ -224,7 +225,7 @@ mean_pc_table <- mean_pc %>%
     `Observed mean`           = sprintf("%.2f", `Mean observed`),
     `Expected mean [95% CI]`  = sprintf("%.2f [%.2f, %.2f]", `Mean null`, `Null CI 2.5%`, `Null CI 97.5%`),
     SES                       = if_else(is.finite(SES), sprintf("%.1f", SES), NA_character_),
-    `P (BH)`                  = as.character(`P (BH)`)
+    P                         = as.character(P)
   )
 
 print(mean_pc_table, n = Inf, width = Inf)
@@ -248,9 +249,12 @@ lims <- get_centered_limits(contours_all %>% filter(Ecoregion %in% realm_order),
 
 panels_a <- purrr::imap(use_order, function(u, i) {
   plot_morphospace_core(core_obj, u, eco_palette, lims, CORE_STYLE) +
+    annotate(
+      "text", x = lims$xlim[1] + 0.03 * diff(lims$xlim), y = lims$ylim[2], label = core_4d_labels[[u]],
+      hjust = 0, vjust = 1, size = TICK_PT / .pt, lineheight = 1, colour = "grey20"
+    ) +
     labs(
       title   = u,
-      caption = core_4d_labels[[u]],
       x       = AXIS_LABS[1],
       y       = if (i == 1) AXIS_LABS[2] else NULL
     ) +
@@ -259,13 +263,12 @@ panels_a <- purrr::imap(use_order, function(u, i) {
 
 ## --- (b) Ridges --------------------------------------------------------------
 
-core_bands <- core_axis_intervals(core_obj$core, axis_names = c(x = AXIS_LABS[1], y = AXIS_LABS[2]))
-eco_order  <- c("World", realm_order)
+eco_order <- c("World", realm_order)
 
 panels_b <- purrr::imap(use_order, function(u, i) {
   plot_core_ridges_use(
     scores_long$df_long, scores_long$world_long, u, AXIS_LABS, eco_order,
-    eco_palette, lims, core_bands, mean_pc_flags, RIDGE_STYLE, base_size = TEXT_PT
+    eco_palette, lims, core_bands = NULL, mean_pc_flags, RIDGE_STYLE, base_size = TEXT_PT
   ) +
     labs(x = "PC score") +
     theme_ridges +

@@ -14,7 +14,7 @@ GloBasinFish_clean <- readRDS("dataPrepared/GloBasinFish_clean.rds")
 realm_order <- c("Neotropic", "Afrotropic", "Indo-Malay", "Australasia",
                  "Nearctic", "Palearctic")
 use_cols    <- c("All uses" = "all_uses", "Fisheries" = "Fisheries",
-                 "Aquaculture" = "Aquaculture", "Aquarium" = "Aquarium",
+                 "Aquarium" = "Aquarium", "Aquaculture" = "Aquaculture",
                  "Game fish" = "game_fish")
 size_traits <- c("Maximum body length" = "svl", "Maximum body mass" = "bm")
 
