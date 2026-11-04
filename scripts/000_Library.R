@@ -22,7 +22,9 @@ required_packages <- c(
   "grImport2",
   "missForest",
   "patchwork",
-  "mgcv"
+  "mgcv",
+  "officer",
+  "flextable"
 )
 
 # --- Installation -------------------------------------------------------------

@@ -24,7 +24,18 @@ realm_order <- c(
   "Palearctic"
 )
 
-TOP_N_FAM <- 5L
+TOP_N_FAM     <- 5L    # realm table
+TOP_N_FAM_USE <- 10L   # realm x use table (Table SX)
+
+# Families removed from a realm on expert advice (not a main used family there),
+# as in 12_Families_Realm.R; their species still count in N
+expert_exclusions <- tribble(
+  ~Realm,       ~Family,
+  "Palearctic", "Gobiidae"
+)
+
+TABLE_FONT <- "Times New Roman"
+TABLE_PT   <- 8
 
 dir.create("output", showWarnings = FALSE, recursive = TRUE)
 
@@ -91,42 +102,187 @@ print(family_by_realm_table, n = Inf)
 
 # --- Family composition by realm x use ----------------------------------------
 
+# Species in several realms are counted in each; a species with several uses in each use
 sp_realm_use <- sp_realm %>%
   distinct(Realm, Species, Family) %>%
-  inner_join(uses_flags, by = "Species")
+  inner_join(uses_flags, by = "Species", relationship = "many-to-many")
 
-family_by_realm_use <- sp_realm_use %>%
+# Ties are listed alphabetically; `position` is the row in the table
+family_by_realm_use_all <- sp_realm_use %>%
   count(Realm, Use, Family, name = "n_species") %>%
   group_by(Realm, Use) %>%
   mutate(
     n_used      = sum(n_species),
-    pct_species = 100 * n_species / n_used,
-    rank        = rank(-n_species, ties.method = "min")
+    pct_species = 100 * n_species / n_used
   ) %>%
-  arrange(Family, .by_group = TRUE) %>%
-  slice_max(n_species, n = TOP_N_FAM, with_ties = FALSE) %>%
+  ungroup() %>%
+  anti_join(expert_exclusions, by = c("Realm", "Family")) %>%
+  group_by(Realm, Use) %>%
+  mutate(rank = rank(-n_species, ties.method = "min")) %>%
+  arrange(desc(n_species), Family, .by_group = TRUE) %>%
+  mutate(position = row_number()) %>%
+  ungroup()
+
+# Kept families with the same n as families cut beyond the top N
+family_by_realm_use <- family_by_realm_use_all %>%
+  group_by(Realm, Use) %>%
+  mutate(
+    n_cut    = n_species[position == min(TOP_N_FAM_USE, n())],
+    n_tied   = sum(position > TOP_N_FAM_USE & n_species == n_cut),
+    tied_cut = n_species == n_cut & n_tied > 0
+  ) %>%
+  filter(position <= TOP_N_FAM_USE) %>%
   ungroup() %>%
   mutate(
     Realm = factor(Realm, levels = realm_order),
     Use   = factor(Use, levels = use_order)
   ) %>%
-  arrange(Realm, Use, rank)
+  arrange(Use, Realm, position)
 
 family_by_realm_use_table <- family_by_realm_use %>%
   transmute(
-    Realm             = as.character(Realm),
-    Use               = as.character(Use),
-    Rank              = rank,
-    Family            = Family,
-    `n species`       = n_species,
-    `n used in realm` = n_used,
-    `% of used`       = round(pct_species, 2)
+    Use                       = as.character(Use),
+    Realm                     = as.character(Realm),
+    Rank                      = rank,
+    Family                    = Family,
+    `n species`               = n_species,
+    `n used in realm`         = n_used,
+    `% of used`               = round(pct_species, 2),
+    `n families tied not shown` = if_else(tied_cut, n_tied, 0L)
   )
 
 print(family_by_realm_use_table, n = Inf)
 
 print(as.data.frame(family_by_realm_table %>% filter(Rank == 1)), row.names = FALSE)
 print(as.data.frame(family_by_realm_use_table %>% filter(Rank == 1)), row.names = FALSE)
+
+# --- Table SX (docx, Science format) ------------------------------------------
+
+## --- (a) Wide layout: one block per use, two columns per realm ---------------
+
+realm_keys <- as.vector(t(outer(realm_order, c("fam", "n"), paste, sep = "__")))
+
+sx_rows <- family_by_realm_use %>%
+  transmute(
+    Use, Realm, position,
+    fam = if_else(tied_cut, paste0(Family, "*"), Family),
+    n   = sprintf("%d (%.1f)", n_species, pct_species)
+  ) %>%
+  pivot_wider(
+    id_cols     = c(Use, position),
+    names_from  = Realm,
+    values_from = c(fam, n),
+    names_glue  = "{Realm}__{.value}"
+  ) %>%
+  mutate(row_lab = as.character(position), block_head = FALSE)
+
+sx_heads <- family_by_realm_use %>%
+  distinct(Use, Realm, n_used) %>%
+  transmute(Use, Realm, fam = paste0("N = ", n_used), n = "") %>%
+  pivot_wider(
+    id_cols     = Use,
+    names_from  = Realm,
+    values_from = c(fam, n),
+    names_glue  = "{Realm}__{.value}"
+  ) %>%
+  mutate(position = 0L, row_lab = as.character(Use), block_head = TRUE)
+
+sx_df <- bind_rows(sx_heads, sx_rows) %>%
+  arrange(Use, position) %>%
+  mutate(across(all_of(realm_keys), ~ coalesce(.x, "")))
+
+head_i <- which(sx_df$block_head)
+
+## --- (b) Flextable -----------------------------------------------------------
+
+bd_thick <- officer::fp_border(color = "black", width = 1)
+bd_thin  <- officer::fp_border(color = "black", width = 0.5)
+
+sx_header <- data.frame(
+  col_keys = c("row_lab", realm_keys),
+  line1    = c("", rep(realm_order, each = 2)),
+  line2    = c("Rank", rep(c("Family", "n (%)"), length(realm_order)))
+)
+
+ft_sx <- flextable::flextable(sx_df, col_keys = c("row_lab", realm_keys)) %>%
+  flextable::set_header_df(mapping = sx_header, key = "col_keys") %>%
+  flextable::merge_h(part = "header", i = 1)
+
+for (i in head_i) {
+  for (k in seq(2, length(realm_keys), by = 2)) {
+    ft_sx <- flextable::merge_at(ft_sx, i = i, j = c(k, k + 1), part = "body")
+  }
+}
+
+ft_sx <- ft_sx %>%
+  flextable::border_remove() %>%
+  flextable::font(fontname = TABLE_FONT, part = "all") %>%
+  flextable::fontsize(size = TABLE_PT, part = "all") %>%
+  flextable::bold(part = "header") %>%
+  flextable::bold(i = head_i, j = 1, part = "body") %>%
+  flextable::italic(i = head_i, j = -1, part = "body") %>%
+  flextable::align(align = "center", part = "header") %>%
+  flextable::align(j = 1, align = "left", part = "all") %>%
+  flextable::align(j = realm_keys[endsWith(realm_keys, "__fam")], align = "left", part = "body") %>%
+  flextable::align(j = realm_keys[endsWith(realm_keys, "__n")], align = "right", part = "body") %>%
+  flextable::align(i = head_i, j = -1, align = "center", part = "body") %>%
+  flextable::padding(padding.top = 0.5, padding.bottom = 0.5,
+                     padding.left = 2, padding.right = 2, part = "all") %>%
+  flextable::hline_top(border = bd_thick, part = "header") %>%
+  flextable::hline(i = 1, j = -1, border = bd_thin, part = "header") %>%
+  flextable::hline_bottom(border = bd_thin, part = "header") %>%
+  flextable::hline(i = head_i[-1] - 1, border = bd_thin, part = "body") %>%
+  flextable::hline_bottom(border = bd_thick, part = "body") %>%
+  flextable::width(j = "row_lab", width = 0.8) %>%
+  flextable::width(j = realm_keys[endsWith(realm_keys, "__fam")], width = 0.95) %>%
+  flextable::width(j = realm_keys[endsWith(realm_keys, "__n")], width = 0.5) %>%
+  flextable::set_table_properties(layout = "fixed") %>%
+  flextable::paginate(init = TRUE, hdr_ftr = TRUE, group = "Use")
+
+## --- (c) Caption and notes ---------------------------------------------------
+
+txt_bold <- officer::fp_text(font.family = TABLE_FONT, font.size = 10, bold = TRUE)
+txt_main <- officer::fp_text(font.family = TABLE_FONT, font.size = 10)
+txt_note <- officer::fp_text(font.family = TABLE_FONT, font.size = TABLE_PT)
+par_cap  <- officer::fp_par(padding.bottom = 6, line_spacing = 1)
+
+sx_caption <- officer::fpar(
+  officer::ftext("Table SX. ", txt_bold),
+  officer::ftext(paste0("Top ", TOP_N_FAM_USE,
+                        " families of used freshwater fishes in each biogeographic realm, by use. "),
+                 txt_bold),
+  officer::ftext(paste0(
+    "For each use and realm, families are ranked by the number of native, extant species ",
+    "with that use and morphological trait data (n). Percentages are relative to N, the total ",
+    "number of species with that use in the realm. Species occurring in several realms are ",
+    "counted in each realm, and species with several uses are counted in each use. Families ",
+    "with equal n are listed alphabetically. Gobiidae was excluded from the Palearctic on ",
+    "expert advice (not a main used family there); its species are retained in N."
+  ), txt_main),
+  fp_p = par_cap
+)
+
+sx_note <- officer::fpar(
+  officer::ftext(paste0(
+    "*Tied at the cut-off with one or more families of equal n not shown ",
+    "(full list in Supplementary_Table_Families_byRealm_byUse_all.csv)."
+  ), txt_note),
+  fp_p = officer::fp_par(padding.top = 3)
+)
+
+## --- (d) Document ------------------------------------------------------------
+
+sx_section <- officer::prop_section(
+  page_size    = officer::page_size(width = 8.5, height = 11, orient = "landscape"),
+  page_margins = officer::page_mar(top = 0.75, bottom = 0.75, left = 0.75, right = 0.75,
+                                   header = 0.3, footer = 0.3, gutter = 0)
+)
+
+sx_doc <- officer::read_docx() %>%
+  officer::body_add_fpar(sx_caption) %>%
+  flextable::body_add_flextable(ft_sx, align = "center") %>%
+  officer::body_add_fpar(sx_note) %>%
+  officer::body_set_default_section(sx_section)
 
 # --- Save ---------------------------------------------------------------------
 
@@ -135,8 +291,13 @@ readr::write_csv(family_by_realm_table,
 readr::write_csv(family_by_realm_use_table,
                  "output/Supplementary_Table_Families_byRealm_byUse.csv", na = "")
 
+readr::write_csv(family_by_realm_use_all %>% select(-position),
+                 "output/Supplementary_Table_Families_byRealm_byUse_all.csv", na = "")
+
 saveRDS(family_by_realm_table,     "output/Supplementary_Table_Families_byRealm.rds")
 saveRDS(family_by_realm_use_table, "output/Supplementary_Table_Families_byRealm_byUse.rds")
+
+print(sx_doc, target = "output/Table_SX_Top10_Families_byRealm_byUse.docx")
 
 # --- Session ------------------------------------------------------------------
 
