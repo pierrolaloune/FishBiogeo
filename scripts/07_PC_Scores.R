@@ -37,6 +37,9 @@ MIN_N          <- 20
 B_REPS_MEAN    <- 999L
 SEED_MEAN      <- 123L
 
+TABLE_FONT <- "Times New Roman"
+TABLE_PT   <- 9
+
 ## --- (b) Filter --------------------------------------------------------------
 
 species_realm <- GloBasinFish_clean %>%
@@ -107,41 +110,6 @@ stats_input_all <- bind_rows(
   world_long %>% mutate(realm = "World")
 )
 
-# --- Skewness / Kurtosis tests ------------------------------------------------
-
-skew_kurt_results_all <- stats_input_all %>%
-  group_by(use, realm, axis) %>%
-  summarise(test_skew_kurt(score_plot, min_n = MIN_N), .groups = "drop") %>%
-  mutate(
-    realm = factor(realm, levels = c(names(eco_palette), "World")),
-    use   = factor(use, levels = use_order),
-    axis  = factor(axis, levels = axes_all)
-  ) %>%
-  arrange(axis, use, realm)
-
-print(skew_kurt_results_all, n = Inf)
-
-## --- (a) Table ---------------------------------------------------------------
-
-skew_kurt_table <- skew_kurt_results_all %>%
-  transmute(
-    Use               = as.character(use),
-    Realm             = as.character(realm),
-    Axis              = as.character(axis),
-    n                 = n,
-    Skewness          = round(skewness, 3),
-    `p (Agostino)`    = fmt_p(agostino_p),
-    `Skewness shape`  = skew_shape,
-    `Excess kurtosis` = round(excess_kurtosis, 3),
-    `p (Anscombe)`    = fmt_p(anscombe_p),
-    `Kurtosis shape`  = kurt_shape,
-    `Valid test`      = valid_test,
-    Caveat            = caveat
-  )
-
-table_main <- skew_kurt_table %>% filter(Axis %in% axes_PC12)
-table_supp <- skew_kurt_table %>% filter(!Axis %in% axes_PC12)
-
 # --- Mean PC score ------------------------------------------------------------
 
 ## --- (a) Observed means ------------------------------------------------------
@@ -166,102 +134,9 @@ mean_scores_use_realm <- stats_input_all %>%
   ) %>%
   arrange(use, realm, axis)
 
-print(mean_scores_use_realm, n = Inf)
+## --- (b) Null model on the mean PC scores ------------------------------------
 
-mean_scores_wide <- mean_scores_use_realm %>%
-  select(use, realm, n, axis, mean) %>%
-  pivot_wider(names_from = axis, values_from = mean) %>%
-  arrange(use, realm)
-
-## --- (b) Between realms ------------------------------------------------------
-
-realm_input <- stats_input_all %>%
-  filter(realm != "World") %>%
-  mutate(
-    grp  = factor(realm, levels = names(eco_palette)),
-    use  = factor(use, levels = use_order),
-    axis = factor(axis, levels = axes_all)
-  )
-
-kw_between_realms <- realm_input %>%
-  group_by(use, axis) %>%
-  group_modify(~ .kw_on_grp(.x)) %>%
-  ungroup() %>%
-  arrange(axis, use)
-
-print(kw_between_realms, n = Inf)
-
-pairwise_realms <- realm_input %>%
-  group_by(use, axis) %>%
-  group_modify(~ .pairwise_wilcox_on_grp(.x, min_n = MIN_N)) %>%
-  ungroup() %>%
-  mutate(effect = .cliff_label(cliff_delta)) %>%
-  arrange(axis, use, group1, group2)
-
-## --- (c) Between uses --------------------------------------------------------
-
-use_input <- stats_input_all %>%
-  mutate(
-    grp   = factor(use, levels = use_order),
-    realm = factor(realm, levels = c(names(eco_palette), "World")),
-    axis  = factor(axis, levels = axes_all)
-  )
-
-kw_between_uses <- use_input %>%
-  group_by(realm, axis) %>%
-  group_modify(~ .kw_on_grp(.x)) %>%
-  ungroup() %>%
-  arrange(axis, realm)
-
-print(kw_between_uses, n = Inf)
-
-pairwise_uses <- use_input %>%
-  group_by(realm, axis) %>%
-  group_modify(~ .pairwise_wilcox_on_grp(.x, min_n = MIN_N)) %>%
-  ungroup() %>%
-  mutate(effect = .cliff_label(cliff_delta)) %>%
-  arrange(axis, realm, group1, group2)
-
-## --- (d) Each realm against the rest of the world ----------------------------
-
-realm_vs_rest <- realm_input %>%
-  group_by(use, axis) %>%
-  group_modify(function(.x, .y) {
-    purrr::map_dfr(levels(droplevels(.x$grp)), function(r) {
-      x <- .x$score_plot[.x$grp == r]
-      y <- .x$score_plot[.x$grp != r]
-
-      out <- tibble(
-        realm       = r,
-        n_realm     = length(x),
-        n_rest      = length(y),
-        mean_realm  = if (length(x)) mean(x) else NA_real_,
-        mean_rest   = if (length(y)) mean(y) else NA_real_,
-        delta_mean  = if (length(x) && length(y)) mean(x) - mean(y) else NA_real_,
-        Pval        = NA_real_,
-        cliff_delta = NA_real_
-      )
-
-      if (length(x) < MIN_N || length(y) < MIN_N) return(out)
-
-      wt <- suppressWarnings(stats::wilcox.test(x, y, exact = FALSE))
-      W  <- unname(wt$statistic)
-
-      out$Pval        <- wt$p.value
-      out$cliff_delta <- 2 * W / (length(x) * length(y)) - 1
-      out
-    })
-  }) %>%
-  ungroup() %>%
-  mutate(
-    realm  = factor(realm, levels = names(eco_palette)),
-    effect = .cliff_label(cliff_delta)
-  ) %>%
-  arrange(axis, use, realm)
-
-print(realm_vs_rest, n = Inf)
-
-## --- (e) Null model on the mean PC scores ------------------------------------
+# Read by 09_Core.R and 10_Core_PC34.R, and used for the mean score figure.
 
 scores_mat_plot <- scores %>%
   select(Species, all_of(axes_to_plot)) %>%
@@ -349,16 +224,7 @@ null_mean_scores <- null_mean_scores %>%
   ) %>%
   arrange(axis, use, realm)
 
-print(null_mean_scores, n = Inf)
-
-print(
-  null_mean_scores %>%
-    filter(Significant) %>%
-    count(axis, Direction),
-  n = Inf
-)
-
-## --- (f) Shift of the realm means from 0 -------------------------------------
+## --- (c) Shift of the realm means from 0 -------------------------------------
 
 # One-sample t-test of the realm means against 0 (centre of the global morphospace),
 # one realm = one replicate. The sign of the mean gives the side of 0.
@@ -407,92 +273,7 @@ realm_shift <- purrr::map_dfr(use_order, function(u) {
 
 print(realm_shift, n = Inf)
 
-## --- (g) Tables --------------------------------------------------------------
-
-mean_scores_table <- mean_scores_use_realm %>%
-  transmute(
-    Use        = as.character(use),
-    Realm      = as.character(realm),
-    Axis       = as.character(axis),
-    n          = n,
-    Mean       = round(mean, 3),
-    SD         = round(sd, 3),
-    SE         = round(se, 4),
-    `CI 2.5%`  = round(ci_low, 3),
-    `CI 97.5%` = round(ci_high, 3),
-    Median     = round(median, 3)
-  )
-
-kw_realms_table <- kw_between_realms %>%
-  transmute(
-    Use         = as.character(use),
-    Axis        = as.character(axis),
-    `n realms`  = k,
-    n           = n,
-    `Kruskal H` = round(H, 2),
-    df          = df,
-    p           = fmt_p(Pval),
-    `eta2 (H)`  = round(eta2_H, 4)
-  )
-
-kw_uses_table <- kw_between_uses %>%
-  transmute(
-    Realm       = as.character(realm),
-    Axis        = as.character(axis),
-    `n uses`    = k,
-    n           = n,
-    `Kruskal H` = round(H, 2),
-    df          = df,
-    p           = fmt_p(Pval),
-    `eta2 (H)`  = round(eta2_H, 4)
-  )
-
-pairwise_realms_table <- pairwise_realms %>%
-  transmute(
-    Use           = as.character(use),
-    Axis          = as.character(axis),
-    Realm1        = group1,
-    Realm2        = group2,
-    n1            = n1,
-    n2            = n2,
-    `Mean 1`      = round(mean1, 3),
-    `Mean 2`      = round(mean2, 3),
-    `Mean diff`   = round(delta_mean, 3),
-    p             = fmt_p(Pval),
-    `Cliff delta` = round(cliff_delta, 3),
-    `Effect size` = effect
-  )
-
-pairwise_uses_table <- pairwise_uses %>%
-  transmute(
-    Realm         = as.character(realm),
-    Axis          = as.character(axis),
-    Use1          = group1,
-    Use2          = group2,
-    n1            = n1,
-    n2            = n2,
-    `Mean 1`      = round(mean1, 3),
-    `Mean 2`      = round(mean2, 3),
-    `Mean diff`   = round(delta_mean, 3),
-    p             = fmt_p(Pval),
-    `Cliff delta` = round(cliff_delta, 3),
-    `Effect size` = effect
-  )
-
-realm_vs_rest_table <- realm_vs_rest %>%
-  transmute(
-    Use           = as.character(use),
-    Axis          = as.character(axis),
-    Realm         = as.character(realm),
-    `n realm`     = n_realm,
-    `n rest`      = n_rest,
-    `Mean realm`  = round(mean_realm, 3),
-    `Mean rest`   = round(mean_rest, 3),
-    `Mean diff`   = round(delta_mean, 3),
-    p             = fmt_p(Pval),
-    `Cliff delta` = round(cliff_delta, 3),
-    `Effect size` = effect
-  )
+## --- (d) Tables --------------------------------------------------------------
 
 null_mean_table <- null_mean_scores %>%
   transmute(
@@ -514,21 +295,6 @@ null_mean_table <- null_mean_scores %>%
 
 fmt_2 <- function(x) sprintf("%.2f", round(x, 2) + 0)
 
-null_mean_table_science <- null_mean_scores %>%
-  filter(!is.na(Pval)) %>%
-  arrange(axis, use, realm) %>%
-  transmute(
-    Axis                 = as.character(axis),
-    Use                  = as.character(use),
-    Realm                = as.character(realm),
-    `n used`             = n_sp,
-    `n pool`             = n_pool,
-    `Observed mean`      = fmt_2(Observed),
-    `Null mean [95% CI]` = paste0(fmt_2(MeanRd), " [", fmt_2(CI025Rd), ", ", fmt_2(CI975Rd), "]"),
-    SES                  = fmt_2(SES),
-    P                    = fmt_p(Pval)
-  )
-
 realm_shift_table_science <- realm_shift %>%
   transmute(
     Axis                            = as.character(axis),
@@ -543,6 +309,83 @@ realm_shift_table_science <- realm_shift %>%
   )
 
 print(realm_shift_table_science, n = Inf, width = Inf)
+
+## --- (e) Word table ----------------------------------------------------------
+
+fmt_2_minus <- function(x) sub("^-", "−", fmt_2(x))
+
+n_realms_t <- unique(realm_shift$n_realms)
+df_t       <- unique(realm_shift$df)
+stopifnot(length(n_realms_t) == 1, length(df_t) == 1)
+
+shift_df <- realm_shift %>%
+  arrange(axis, use) %>%
+  transmute(
+    Axis  = as.character(axis),
+    Use   = as.character(use),
+    Mean  = paste0(fmt_2_minus(Mean), " [", fmt_2_minus(CI025), ", ", fmt_2_minus(CI975), "]"),
+    t     = fmt_2_minus(t),
+    P     = fmt_p(Pval),
+    Signs = paste0(n_pos, " / ", n_realms - n_pos),
+    sig   = Significant
+  ) %>%
+  mutate(first = !duplicated(Axis), Axis = if_else(first, Axis, ""))
+
+sig_i   <- which(shift_df$sig)
+first_i <- which(shift_df$first)
+shift_df <- shift_df %>% select(-sig, -first)
+
+bd_thick <- officer::fp_border(color = "black", width = 1)
+bd_thin  <- officer::fp_border(color = "black", width = 0.75)
+bd_hair  <- officer::fp_border(color = "#A6A6A6", width = 0.5)
+
+ft_shift <- flextable::flextable(shift_df) %>%
+  flextable::set_header_labels(
+    Axis = "Axis", Use = "Use", Mean = "Mean of realm means [95% CI]",
+    t = paste0("t (df = ", df_t, ")"), P = "P", Signs = "Realms > 0 / < 0"
+  ) %>%
+  flextable::border_remove() %>%
+  flextable::font(fontname = TABLE_FONT, part = "all") %>%
+  flextable::fontsize(size = TABLE_PT, part = "all") %>%
+  flextable::bold(part = "header") %>%
+  flextable::bold(i = first_i, j = "Axis", part = "body") %>%
+  flextable::bold(i = sig_i, j = c("Mean", "t", "P"), part = "body") %>%
+  flextable::align(j = c("Axis", "Use"), align = "left", part = "all") %>%
+  flextable::align(j = c("Mean", "t", "P", "Signs"), align = "center", part = "all") %>%
+  flextable::padding(padding.top = 2, padding.bottom = 2, part = "all") %>%
+  flextable::hline_top(border = bd_thick, part = "header") %>%
+  flextable::hline_bottom(border = bd_thin, part = "header") %>%
+  flextable::hline(i = first_i[-1] - 1, border = bd_hair, part = "body") %>%
+  flextable::hline_bottom(border = bd_thick, part = "body") %>%
+  flextable::width(j = c("Axis", "Use", "Mean", "t", "P", "Signs"),
+                   width = c(0.6, 1.0, 2.0, 0.9, 0.8, 1.2)) %>%
+  flextable::set_table_properties(layout = "fixed", align = "center")
+
+txt_bold <- officer::fp_text(font.family = TABLE_FONT, font.size = 10, bold = TRUE)
+txt_main <- officer::fp_text(font.family = TABLE_FONT, font.size = 10)
+par_cap  <- officer::fp_par(text.align = "justify", padding.bottom = 8, line_spacing = 1.1)
+
+shift_caption <- officer::fpar(
+  officer::ftext("Table SX. ", txt_bold),
+  officer::ftext("Shift of the realm mean PC scores of used species from the centre of the global morphospace. ",
+                 txt_bold),
+  officer::ftext(paste0(
+    "For each use and PC axis, the mean score of used species was computed in each of the ", n_realms_t,
+    " realms, and these realm means were compared with 0 (centre of the global morphospace) using a ",
+    "one-sample t-test, with one realm as one replicate (n = ", n_realms_t, "). ",
+    "Only native, extant species were considered, and realms with fewer than ", MIN_N,
+    " used species were excluded. ",
+    "The sign of the mean indicates the side of the axis towards which used species are shifted; ",
+    "PC1 scores are sign-reversed for consistency with the figures. ",
+    "Realms > 0 / < 0 gives the number of realms whose mean lies on each side of 0. ",
+    "Values in bold: P < 0.05."
+  ), txt_main),
+  fp_p = par_cap
+)
+
+shift_doc <- officer::read_docx() %>%
+  officer::body_add_fpar(shift_caption) %>%
+  flextable::body_add_flextable(ft_shift, align = "center")
 
 # --- Figure -------------------------------------------------------------------
 
@@ -627,19 +470,11 @@ print(p4)
 
 saveRDS(list(df_long = df_long, world_long = world_long), "output/pca_scores_long_use_realm.rds")
 
-readr::write_csv(table_main,           "output/skew_kurt_PC1_PC2.csv", na = "")
-readr::write_csv(table_supp,            "output/skew_kurt_PC3_PC4_supplementary.csv", na = "")
-readr::write_csv(mean_scores_table,     "output/mean_PC_scores_use_realm.csv", na = "")
-readr::write_csv(mean_scores_wide,      "output/mean_PC_scores_use_realm_wide.csv", na = "")
-readr::write_csv(kw_realms_table,       "output/mean_PC_kruskal_between_realms.csv", na = "")
-readr::write_csv(kw_uses_table,         "output/mean_PC_kruskal_between_uses.csv", na = "")
-readr::write_csv(pairwise_realms_table, "output/mean_PC_pairwise_realms.csv", na = "")
-readr::write_csv(pairwise_uses_table,   "output/mean_PC_pairwise_uses.csv", na = "")
-readr::write_csv(realm_vs_rest_table,   "output/mean_PC_realm_vs_rest.csv", na = "")
-readr::write_csv(null_mean_table,       "output/mean_PC_null_model.csv", na = "")
-readr::write_csv(null_mean_table_science, "output/mean_PC_null_model_science.csv", na = "")
-readr::write_csv(realm_shift,           "output/mean_PC_realm_shift_ttest.csv", na = "")
+readr::write_csv(null_mean_table,           "output/mean_PC_null_model.csv", na = "")
+readr::write_csv(realm_shift,               "output/mean_PC_realm_shift_ttest.csv", na = "")
 readr::write_csv(realm_shift_table_science, "output/mean_PC_realm_shift_ttest_science.csv", na = "")
+
+print(shift_doc, target = "output/Table_PC_realm_shift_ttest.docx")
 
 out_dir <- "figures/FigS03"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
