@@ -2396,14 +2396,20 @@ tpd_core_pct <- function(hdr_list) {
   }, numeric(1))
 }
 
-# pool: native species per realm; n_used: one named vector per use (n used species per realm)
-run_null_core_tpd <- function(pool, n_used, sp_cells, quants, B = 999, seed = 123) {
-  purrr::imap(n_used, function(n_r, u) {
-    message("TPD core null model | ", u, " | B = ", B)
+# Null model in the global pool of the use (as the overlap null model): the
+# species TPDs are permuted among the species used worldwide for the use, the
+# species x realm table of the use being fixed. Richness of each realm and the
+# number of species shared by any set of realms are kept.
+# used: one list per use, each a named list (realm) of used species
+run_null_core_tpd <- function(used, sp_cells, quants, B = 999, seed = 123) {
+  purrr::imap(used, function(sp_r, u) {
+    pool <- unique(unlist(sp_r, use.names = FALSE))
+    message("TPD core null model | ", u, " | pool = ", length(pool), " species | B = ", B)
     set.seed(realm_seed_from_name(seed, u))
-    t(replicate(B, tpd_core_pct(purrr::imap(n_r, ~ tpd_realm_hdr(
-      sample(pool[[.y]], .x), sp_cells, quants
-    )))))
+    t(replicate(B, {
+      swap <- setNames(sample(pool), pool)
+      tpd_core_pct(lapply(sp_r, function(s) tpd_realm_hdr(unname(swap[s]), sp_cells, quants)))
+    }))
   })
 }
 

@@ -107,7 +107,7 @@ source("scripts/000_Run_All.R")
 
 The console prints `Running scripts/...` at the start of each script. Messages such as `Picking joint bandwidth of ...` or the `sf` note on planar coordinates are expected. Most scripts run in under a minute.
 
-> **Cached null models [LONG].** The three slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 05), `output/core_tpd_null_B999.rds` (script 08) and `output/overlap_ses_pairwise_B999.rds` (script 11), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the three files before Step 4. They run in parallel on all CPU cores but two.
+> **Cached null models [LONG].** The three slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 05), `output/core_tpd_null_global_B999.rds` (script 08) and `output/overlap_ses_pairwise_B999.rds` (script 11), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the three files before Step 4. They run in parallel on all CPU cores but two.
 >
 > **Same results at every run.** Every null model uses a fixed seed.
 >
@@ -149,7 +149,7 @@ Tables and R objects are written to `output/`. Figures of the paper are written 
 | Fig. 1 | Realm FRic against the global pool, null model (Glob) | `output/realm_usage_fric_ses.csv` | 04 |
 | Table 1 | FRic, FEve, FDiv and FRed per realm and use, null models | `output/Table_Functional_metrics_SES.csv` | 05 |
 | Fig. 2 | Morphospace core shared by all realms, and the species in it | `output/morphospace_core_use*.csv`, `output/morphospace_core_species.csv` | 09 |
-| Fig. 2 | 4D common core against random draws within each realm, at the 90, 95 and 99% thresholds | `output/morphospace_core_4D_threshold.csv` | 09 (from 08) |
+| Fig. 2 | 4D common core, null model (traits permuted among the species used worldwide, same species per realm and same species shared between realms), at the 90, 95 and 99% thresholds | `output/morphospace_core_4D_threshold.csv` | 09 (from 08) |
 | Fig. 2 | Mean PC1-PC2 scores against random draws within each realm | `output/morphospace_mean_PC_SES_PC1PC2.csv` | 09 (from 07) |
 | Supplementary | Same as Fig. 2 on PC3-PC4 | `output/morphospace_*_PC3PC4.csv` | 10 |
 | Fig. 3 | Functional overlap between realms, null model (each realm pair drawn among the species used worldwide, same number of species per realm and of shared species) | `output/overlap_ecoregion_ses_pvalues.csv` | 11 |

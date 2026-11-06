@@ -20,7 +20,7 @@ QUANTS      <- c(q90 = 0.90, q95 = 0.95, q99 = 0.99)
 SPACE_NAMES <- c(c4 = "4D (PC1-PC4)", c2 = "2D (PC1-PC2)")
 N_REPS_CORE <- 999L
 SEED_CORE   <- 123L
-CORE_NULL_FILE <- sprintf("output/core_tpd_null_B%d.rds", N_REPS_CORE)
+CORE_NULL_FILE <- sprintf("output/core_tpd_null_global_B%d.rds", N_REPS_CORE)
 
 ## --- (b) Filter --------------------------------------------------------------
 
@@ -36,8 +36,6 @@ pool <- split(species_realm$Species, species_realm$Realm)[realm_order]
 used <- purrr::map(setNames(use_order, use_order), function(u) {
   purrr::map(pool, ~ .x[pca_trait$uses[.x, u] %in% 1])
 })
-
-n_used <- purrr::map(used, lengths)
 
 # --- PCA variance -------------------------------------------------------------
 
@@ -63,10 +61,12 @@ core_obs <- purrr::map(used, ~ tpd_core_pct(purrr::map(.x, tpd_realm_hdr,
 
 ## --- (a) Random cores --------------------------------------------------------
 
-# In each realm, the n species used for a use are drawn at random among all native
-# species of that realm (used or not); TPDc, quantiles and core are rebuilt.
+# As the overlap null model (11): traits drawn in the global pool of the use.
+# The TPDs are permuted among the species used worldwide for the use, the
+# species x realm table being fixed (same richness per realm, same species
+# shared between realms); TPDc, quantiles and core are rebuilt.
 if (!file.exists(CORE_NULL_FILE)) {
-  core_null <- run_null_core_tpd(pool, n_used, sp_cells, QUANTS,
+  core_null <- run_null_core_tpd(used, sp_cells, QUANTS,
                                  B = N_REPS_CORE, seed = SEED_CORE)
   saveRDS(core_null, CORE_NULL_FILE)
 }
@@ -97,7 +97,7 @@ core_tpd <- purrr::map_dfr(use_order, function(u) {
 
 ## --- (c) Table ---------------------------------------------------------------
 
-# SES is not reported: in 4D most random cores are empty and the null sd is ~0
+# SES is reported in 09 (output/morphospace_core_4D_threshold.csv)
 core_tpd_table <- core_tpd %>%
   transmute(
     Space,

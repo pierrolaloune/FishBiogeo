@@ -12,4 +12,4 @@ output/*
 !output/SES_FRed_B999.rds
 !output/overlap_ses_pairwise_B999.rds
 !output/morphospace_core_null_B999.rds
-!output/core_tpd_null_B999.rds
+!output/core_tpd_null_global_B999.rds
