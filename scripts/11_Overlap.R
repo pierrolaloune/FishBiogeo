@@ -348,7 +348,12 @@ edge_layers <- map(unique(net_edges$curvature), function(cv) {
   )
 })
 
-net_palette <- replace(sig_palette, "Not different from random", "grey80")
+# Network: blue = lower than random, orange = higher than random
+net_palette <- c(
+  "Higher than random (P > 0.975)" = "#D55E00",
+  "Not different from random"      = "grey80",
+  "Lower than random (P < 0.025)"  = "#0072B2"
+)
 
 net_theme <- theme_void(base_size = TEXT_PT) +
   theme(
