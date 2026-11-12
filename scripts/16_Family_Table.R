@@ -284,7 +284,101 @@ sx_doc <- officer::read_docx() %>%
   officer::body_add_fpar(sx_note) %>%
   officer::body_set_default_section(sx_section)
 
+# --- Figure SX (top families, small multiples) --------------------------------
+
+## --- (a) Parameters ----------------------------------------------------------
+
+TOP_N_FAM_FIG <- 3L
+
+FIG_WIDTH_MM  <- 183
+FIG_HEIGHT_MM <- 115
+
+TITLE_PT <- 7
+TEXT_PT  <- 6
+LABEL_PT <- 5.5
+
+## --- (b) Data ----------------------------------------------------------------
+
+fig_fam <- family_by_realm_use_all %>%
+  filter(position <= TOP_N_FAM_FIG) %>%
+  mutate(
+    Realm    = factor(Realm, levels = realm_order),
+    Use      = factor(Use, levels = use_order),
+    val_lab  = sprintf("%d (%.0f%%)", n_species, pct_species),
+    y        = TOP_N_FAM_FIG - position + 1
+  )
+
+fig_n <- fig_fam %>%
+  distinct(Realm, Use, n_used) %>%
+  mutate(lab = paste0("N = ", n_used))
+
+## --- (c) Plot ----------------------------------------------------------------
+
+BAR_LO <- -0.32
+BAR_HI <-  0.06
+NAME_Y <-  0.32
+
+fig_top_fam <- ggplot(fig_fam) +
+  geom_rect(
+    aes(xmin = 0, xmax = pct_species, ymin = y + BAR_LO, ymax = y + BAR_HI, fill = Realm)
+  ) +
+  geom_text(
+    aes(x = 0, y = y + NAME_Y, label = Family),
+    hjust = 0, size = LABEL_PT / .pt, colour = "grey10"
+  ) +
+  geom_text(
+    aes(x = pct_species + 2, y = y + (BAR_LO + BAR_HI) / 2, label = val_lab),
+    hjust = 0, size = LABEL_PT / .pt, colour = "grey30"
+  ) +
+  geom_text(
+    data = fig_n,
+    aes(x = 0, y = TOP_N_FAM_FIG + 0.95, label = lab),
+    hjust = 0, size = LABEL_PT / .pt, colour = "grey45", fontface = "italic"
+  ) +
+  facet_grid(Use ~ Realm, switch = "y") +
+  scale_fill_manual(values = eco_palette, guide = "none") +
+  scale_x_continuous(
+    limits = c(0, 100), breaks = c(0, 50, 100),
+    expand = expansion(mult = c(0, 0.02))
+  ) +
+  scale_y_continuous(limits = c(0.55, TOP_N_FAM_FIG + 1.15), expand = c(0, 0)) +
+  coord_cartesian(clip = "off") +
+  labs(x = "Share of used species in the realm (%)", y = NULL) +
+  theme_classic(base_size = TEXT_PT, base_family = "sans") +
+  theme(
+    axis.line.y        = element_blank(),
+    axis.ticks.y       = element_blank(),
+    axis.text.y        = element_blank(),
+    axis.line.x        = element_line(linewidth = 0.25, colour = "grey40"),
+    axis.ticks.x       = element_line(linewidth = 0.25, colour = "grey40"),
+    axis.text.x        = element_text(size = LABEL_PT, colour = "grey30"),
+    axis.title.x       = element_text(size = TEXT_PT, margin = margin(t = 3)),
+    strip.background   = element_blank(),
+    strip.text.x       = element_text(size = TITLE_PT, face = "bold", margin = margin(b = 3)),
+    strip.text.y.left  = element_text(size = TITLE_PT, face = "bold", angle = 90,
+                                      margin = margin(r = 4)),
+    strip.placement    = "outside",
+    panel.spacing.x    = unit(5, "mm"),
+    panel.spacing.y    = unit(3, "mm"),
+    panel.grid.major.x = element_line(linewidth = 0.2, colour = "grey92"),
+    plot.margin        = margin(4, 6, 4, 4)
+  )
+
+print(fig_top_fam)
+
 # --- Save ---------------------------------------------------------------------
+
+fig_dir <- "figures/FigSX_TopFamilies"
+dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
+
+fig_stub <- file.path(fig_dir, paste0("FigSX_Top", TOP_N_FAM_FIG, "_Families_byRealm_byUse"))
+
+ggsave(paste0(fig_stub, ".pdf"), fig_top_fam,
+       width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm",
+       bg = "white", device = cairo_pdf)
+ggsave(paste0(fig_stub, ".png"), fig_top_fam,
+       width = FIG_WIDTH_MM, height = FIG_HEIGHT_MM, units = "mm",
+       dpi = 600, bg = "white")
 
 readr::write_csv(family_by_realm_table,
                  "output/Supplementary_Table_Families_byRealm.csv", na = "")
