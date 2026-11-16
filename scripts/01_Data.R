@@ -1,10 +1,5 @@
 # --- 01_Data ------------------------------------------------------------------
 
-# Merges occurrences (Tedesco et al. 2017), morphological traits, taxonomy
-# (FISHMORPH) and human uses, and keeps the native, extant species with
-# complete traits assigned to a realm. Output: one row per species x realm,
-# read by all the other scripts.
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -20,7 +15,7 @@ traits <- read.table("dataPrepared/TraitFishImputed.txt", header = TRUE, sep = "
 pca_trait <- readRDS("dataPrepared/pca_trait.rds")
 taxonomy  <- readRDS("dataPrepared/FishMORPH_Traits.rds")
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
 TRAITS <- c("es", "ep", "ms", "mp", "elo", "wid", "pp", "ps", "cs", "svl", "bm")
 
@@ -41,7 +36,6 @@ taxonomy_tbl <- taxonomy %>%
             Family  = as.character(Family)) %>%
   distinct(Species, .keep_all = TRUE)
 
-# Australasia and Oceania combined (Oceania alone has too few species)
 species_realm <- occurrences %>%
   transmute(
     Species        = str_squish(str_replace_all(X6.Fishbase.Valid.Species.Name, "\\.", " ")),
@@ -63,7 +57,6 @@ species_realm <- occurrences %>%
   left_join(taxonomy_tbl, by = "Species") %>%
   select(Realm, Species, Order, Family, all_of(TRAITS), all_of(colnames(pca_trait$uses)))
 
-# Every species must have a PCA position, a TPD and a family
 stopifnot(
   all(species_realm$Species %in% rownames(pca_trait$uses)),
   !anyNA(species_realm[, colnames(pca_trait$uses)]),

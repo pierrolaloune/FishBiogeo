@@ -1,9 +1,5 @@
 # --- 05_Overlap ---------------------------------------------------------------
 
-# Fig. 2: morphological overlap (Pshared) between the species used in each pair
-# of realms, with a null model drawing the species in the global pool of the use
-# (run in parallel; the results do not depend on the number of cores).
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -14,12 +10,11 @@ source("scripts/000_Function.R")
 species_realm <- read_species_realm()
 tpd_trait     <- readRDS("dataPrepared/tpd_trait.rds")
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
 REALM_ABBR <- c(Afrotropic = "AFR", Australasia = "AUS", `Indo-Malay` = "IND",
                 Nearctic = "NEA", Neotropic = "NEO", Palearctic = "PAL")
 
-# Network: pseudo-geographic node positions; side = label position
 NET_NODES <- tribble(
   ~Realm,        ~x,    ~y,   ~side,
   "Nearctic",    -1.9,   1.0,  "top",
@@ -33,29 +28,27 @@ NET_XLIM <- c(-2.5, 2.9)
 NET_YLIM <- c(-1.7, 1.7)
 
 EDGE_CURVATURE <- 0.15
-EDGE_CURVATURE_CUSTOM <- tribble(   # edges bent more to clear another node
+EDGE_CURVATURE_CUSTOM <- tribble(
   ~Realm_1,      ~Realm_2,     ~curvature,
   "Australasia", "Palearctic",  0.4
 )
 
-NODE_SIZE_MAX <- 18    # point size of a node at 100 %; node area proportional to %
+NODE_SIZE_MAX <- 18
 NODE_STROKE   <- 0.8
-LABEL_GAP_MM  <- 0.6   # gap between node edge and realm name
+LABEL_GAP_MM  <- 0.6
 MARGIN_MM     <- 2
 SPACING_MM    <- 4
 CELL_PT       <- 5
-HEAT_WIDTH_MM <- 120
 
-## --- (b) Species used in each realm ------------------------------------------
+## --- Used species ------------------------------------------------------------
 
 species_by_realm <- usage_long(species_realm) %>%
   split(.$Usage) %>%
   lapply(function(d) lapply(setNames(REALMS, REALMS), function(r) unique(d$Species[d$Realm == r])))
 species_by_realm <- species_by_realm[USAGES]
 
-# --- Share of the global morphospace of each use ------------------------------
+# --- Share of global morphospace ----------------------------------------------
 
-# Occupied cells of the realm / occupied cells of all species of the use worldwide
 sp_cells <- species_cells(tpd_trait)
 
 node_pct <- purrr::imap_dfr(species_by_realm, function(sp_r, u) {
@@ -64,7 +57,7 @@ node_pct <- purrr::imap_dfr(species_by_realm, function(sp_r, u) {
          pct_global = 100 * vapply(sp_r, function(s) length(cells_of(s, sp_cells)), integer(1)) / n_global)
 })
 
-# --- Overlap and null model ---------------------------------------------------
+# --- Overlap ------------------------------------------------------------------
 
 future::plan(future::multisession, workers = n_workers())
 
@@ -91,24 +84,12 @@ table_overlap <- overlap %>%
     P                       = fmt_p(Pval)
   )
 
-# Mean overlap across the 15 realm pairs of each use (%)
-overlap_by_usage <- overlap %>%
-  filter(is.finite(Observed)) %>%
-  group_by(Usage) %>%
-  summarise(n_pairs = n(), mean = 100 * mean(Observed), sd = 100 * sd(Observed),
-            min = 100 * min(Observed), max = 100 * max(Observed), .groups = "drop")
-
 print(table_overlap, n = Inf, width = Inf)
-print(overlap_by_usage)
 
 # --- Figure -------------------------------------------------------------------
 
 panel_titles <- setNames(paste0(LETTERS[seq_along(USAGES)], "  ", USAGES), USAGES)
 
-## --- (a) Network (Fig. 2) ----------------------------------------------------
-
-# Edge width: Pshared; edge colour: null-model significance;
-# node area and label: share of the global morphospace of the use
 net_edges <- overlap %>%
   filter(is.finite(Observed)) %>%
   left_join(NET_NODES %>% select(Realm, x, y), by = c("Realm_1" = "Realm")) %>%
@@ -116,9 +97,8 @@ net_edges <- overlap %>%
   left_join(EDGE_CURVATURE_CUSTOM, by = c("Realm_1", "Realm_2")) %>%
   mutate(curvature = coalesce(curvature, EDGE_CURVATURE),
          Direction = factor(Direction, levels = names(SIG_PALETTE))) %>%
-  arrange(Direction != "Not different from random", Observed)   # significant edges on top
+  arrange(Direction != "Not different from random", Observed)
 
-# geom_curve takes one curvature per layer
 edge_layers <- purrr::map(unique(net_edges$curvature), function(cv) {
   geom_curve(data = filter(net_edges, curvature == cv),
              aes(x = x, y = y, xend = xend, yend = yend, colour = Direction, linewidth = Observed),
@@ -137,8 +117,6 @@ net_layout <- list(
   )
 )
 
-# Fixed extent (strips, spacing, margins) gives the mm per data unit of the
-# panels at the figure width, used to place the names next to the node edges
 grDevices::pdf(NULL, width = FIG_WIDTH_MM / 25.4, height = FIG_WIDTH_MM / 25.4)
 net_gt <- ggplotGrob(
   ggplot(tibble(x = 0, y = 0, Usage = factor(USAGES, levels = USAGES)), aes(x, y)) + geom_blank() + net_layout
@@ -150,7 +128,6 @@ grDevices::dev.off()
 mm_per_unit   <- (FIG_WIDTH_MM - net_fixed_w) / (2 * diff(NET_XLIM))
 NET_HEIGHT_MM <- net_fixed_h + 2 * diff(NET_YLIM) * mm_per_unit
 
-# Point size s draws a circle of diameter 0.75 * s mm (pch 21), plus the stroke
 net_nodes <- tidyr::crossing(NET_NODES, Usage = factor(USAGES, levels = USAGES)) %>%
   left_join(node_pct %>% mutate(Usage = factor(Usage, levels = USAGES)), by = c("Realm", "Usage")) %>%
   mutate(
@@ -178,66 +155,11 @@ fig_network <- ggplot() +
   scale_fill_manual(values = REALM_PALETTE) +
   net_layout
 
-## --- (b) Heatmap (extra) -----------------------------------------------------
-
-# Lower triangle: observed Pshared; upper triangle (mirror cell): SES
-heat_data <- bind_rows(
-  net_edges %>% mutate(x = Realm_1, y = Realm_2, label = fmt_num(Observed)),
-  net_edges %>% mutate(x = Realm_2, y = Realm_1, label = ifelse(is.finite(SES), fmt_num(SES, 1), "NA"))
-) %>%
-  mutate(
-    x          = factor(x, levels = REALMS),
-    y          = factor(y, levels = rev(REALMS)),
-    label_col  = ifelse(Direction == "Not different from random", "grey20", "white"),
-    label_face = ifelse(Direction == "Not different from random", "plain", "bold")
-  )
-
-heat_panels <- purrr::imap(USAGES, function(u, i) {
-  ggplot(filter(heat_data, Usage == u), aes(x = x, y = y, fill = Direction)) +
-    geom_tile(colour = "white", linewidth = 0.5) +
-    geom_text(aes(label = label, colour = label_col, fontface = label_face), size = CELL_PT / .pt) +
-    scale_colour_identity() +
-    scale_fill_manual(values = SIG_PALETTE, drop = FALSE, guide = "none") +
-    scale_x_discrete(drop = FALSE, expand = expansion(0)) +
-    scale_y_discrete(drop = FALSE, expand = expansion(0)) +
-    coord_fixed() +
-    labs(title = panel_titles[[u]], x = NULL, y = NULL) +
-    theme_minimal(base_size = TEXT_PT) +
-    theme(
-      plot.title          = element_text(size = TITLE_PT, face = "bold"),
-      plot.title.position = "plot",
-      plot.margin         = margin(0, SPACING_MM, SPACING_MM, 0, unit = "mm"),
-      panel.grid          = element_blank(),
-      axis.text           = element_text(size = TICK_PT, colour = "grey30"),
-      axis.text.x         = element_text(angle = 45, hjust = 1, vjust = 1)
-    ) +
-    if (i %% 2 == 0) theme(axis.text.y = element_blank()) else NULL
-})
-
-# First pass: fixed extent (titles, axes, margins) to size the square panels
-build_heatmap <- function(panel_w_mm = NULL) {
-  layout <- if (is.null(panel_w_mm)) {
-    plot_layout(ncol = 2)
-  } else {
-    plot_layout(ncol = 2, widths = unit(panel_w_mm, "mm"), heights = unit(panel_w_mm, "mm"))
-  }
-  wrap_plots(heat_panels) + layout +
-    plot_annotation(theme = theme(plot.margin = margin(MARGIN_MM, MARGIN_MM, MARGIN_MM, MARGIN_MM, unit = "mm")))
-}
-
-heat_panel_w <- (HEAT_WIDTH_MM - measure_fixed_extent(build_heatmap(), HEAT_WIDTH_MM)$width_mm) / 2
-fig_heatmap  <- build_heatmap(heat_panel_w)
-heat_h_mm    <- measure_fixed_extent(fig_heatmap, HEAT_WIDTH_MM)$height_mm
-
 # --- Save ---------------------------------------------------------------------
 
-write_csv(overlap,          "output/overlap.csv", na = "")
-write_csv(table_overlap,    "output/Table_overlap.csv", na = "")
-write_csv(overlap_by_usage, "output/overlap_by_usage.csv")
-write_csv(node_pct,         "output/overlap_node_pct_global.csv")
+write_csv(table_overlap, "output/Table_overlap.csv", na = "")
 
 save_figure(fig_network, "Fig2", FIG_WIDTH_MM, NET_HEIGHT_MM)
-save_figure(fig_heatmap, "Overlap_heatmap", HEAT_WIDTH_MM, heat_h_mm, dir = "figures/Extra")
 
 # --- Session ------------------------------------------------------------------
 

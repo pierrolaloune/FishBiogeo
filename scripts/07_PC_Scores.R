@@ -1,10 +1,5 @@
 # --- 07_PC_Scores -------------------------------------------------------------
 
-# Position of the used species on each PC axis (Fig. 3B, fig. S1B): mean score
-# of the used species of each realm against random draws among the native
-# species of the realm, and one-sample t-test of the six realm means against 0
-# (centre of the global morphospace). PC1 is sign-reversed (high = large body).
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -15,21 +10,20 @@ source("scripts/000_Function.R")
 species_realm <- read_species_realm()
 pca_trait     <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
 AXES   <- c("PC1", "PC2", "PC3", "PC4")
-MIN_N  <- 20   # realm x use combinations with fewer used species are not tested
+MIN_N  <- 20
 
 TABLE_FONT <- "Times New Roman"
 TABLE_PT   <- 9
 
-## --- (b) Scores --------------------------------------------------------------
+## --- Scores ------------------------------------------------------------------
 
 scores <- pca_trait$traits_scores[, paste0("Comp.", 1:4)] %>%
   as.matrix() %>%
   `colnames<-`(AXES)
 
-# World: all species of the PCA with the use
 used_realm <- usage_long(species_realm)
 used_world <- pca_trait$uses %>%
   rownames_to_column("Species") %>%
@@ -46,21 +40,12 @@ to_long <- function(df) {
 scores_realm <- to_long(used_realm)
 scores_world <- to_long(used_world)
 
-# Pool of each realm: all its native species; pool of the world: all species of the PCA
 pools <- c(lapply(setNames(REALMS, REALMS), function(r) species_realm$Species[species_realm$Realm == r]),
            list(World = rownames(scores)))
 
 # --- Mean PC scores -----------------------------------------------------------
 
-mean_scores <- bind_rows(scores_realm, scores_world) %>%
-  group_by(Usage, Realm, Axis) %>%
-  summarise(n = n(), mean = mean(Score), sd = sd(Score), .groups = "drop") %>%
-  mutate(
-    ci_low  = mean - qt(0.975, df = pmax(n - 1, 1)) * sd / sqrt(n),
-    ci_high = mean + qt(0.975, df = pmax(n - 1, 1)) * sd / sqrt(n)
-  )
-
-## --- (a) Null model: draws among the native species of the realm -------------
+## --- Null model --------------------------------------------------------------
 
 null_mean <- tidyr::expand_grid(Realm = names(pools), Usage = USAGES) %>%
   purrr::pmap_dfr(function(Realm, Usage) {
@@ -89,9 +74,8 @@ null_mean <- tidyr::expand_grid(Realm = names(pools), Usage = USAGES) %>%
   ) %>%
   arrange(Axis, Usage, Realm)
 
-## --- (b) Shift of the realm means from 0 -------------------------------------
+## --- Shift from 0 ------------------------------------------------------------
 
-# One realm = one replicate; the sign of the mean gives the side of 0
 realm_shift <- null_mean %>%
   filter(Realm != "World", n_sp >= MIN_N) %>%
   group_by(Usage, Axis) %>%
@@ -138,7 +122,7 @@ table_shift <- realm_shift %>%
     `Realms > 0 / < 0`             = paste0(n_pos, " / ", n_realms - n_pos)
   )
 
-## --- (a) Word table of the t-tests -------------------------------------------
+## --- Word table --------------------------------------------------------------
 
 minus <- function(x) sub("^-", "−", fmt_num(x))
 
@@ -205,47 +189,11 @@ shift_doc <- officer::read_docx() %>%
   officer::body_add_fpar(shift_caption) %>%
   flextable::body_add_flextable(ft_shift, align = "center")
 
-# --- Figures (extra) ----------------------------------------------------------
-
-## --- (a) Distributions of the PC scores ----------------------------------------
-
-for (axes in list(c("PC1", "PC2"), c("PC3", "PC4"))) {
-  save_figure(
-    plot_ridges(scores_realm %>% filter(Axis %in% axes), scores_world %>% filter(Axis %in% axes), axes, USAGES),
-    paste0("PC_scores_", paste(axes, collapse = "")), 305, 152, dir = "figures/Extra"
-  )
-}
-
-## --- (b) Mean PC scores ------------------------------------------------------
-
-mean_plot_df <- mean_scores %>%
-  filter(Realm != "World") %>%
-  left_join(null_mean %>% transmute(Usage = as.character(Usage), Realm = as.character(Realm),
-                                    Axis = as.character(Axis), Direction),
-            by = c("Usage", "Realm", "Axis")) %>%
-  mutate(Realm      = factor(Realm, levels = rev(REALMS)),
-         Usage      = factor(Usage, levels = USAGES),
-         point_fill = if_else(Direction != "Not different from random", as.character(Realm), NA_character_))
-
-world_means <- mean_scores %>%
-  filter(Realm == "World") %>%
-  transmute(Usage = factor(Usage, levels = USAGES), Axis, world_mean = mean)
-
-direction_df <- mean_plot_df %>%
-  filter(Direction %in% c("Higher than random", "Lower than random")) %>%
-  mutate(tri_shape = if_else(Direction == "Higher than random", 24L, 25L))
-
-for (axes in list(c("PC1", "PC2"), c("PC3", "PC4"))) {
-  save_figure(plot_mean_scores(axes, mean_plot_df, world_means, direction_df),
-              paste0("PC_mean_scores_", paste(axes, collapse = "")), 305, 178, dir = "figures/Extra")
-}
-
 # --- Save ---------------------------------------------------------------------
 
 saveRDS(list(realm = scores_realm, world = scores_world), "output/pc_scores_long.rds")
 saveRDS(null_mean, "output/pc_mean_null.rds")
 write_csv(table_mean_null, "output/Table_pc_mean_null.csv", na = "")
-write_csv(realm_shift,     "output/pc_realm_shift_ttest.csv", na = "")
 write_csv(table_shift,     "output/Table_pc_realm_shift_ttest.csv", na = "")
 print(shift_doc, target = "output/Table_pc_realm_shift_ttest.docx")
 

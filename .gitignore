@@ -13,7 +13,6 @@ renv/staging/
 # Created by scripts/01_Data.R
 dataPrepared/species_realm.rds
 
-# Outputs are recreated by the pipeline, except the long null models
+# Outputs are recreated by the pipeline, except the long null model
 output/*
 !output/null_core_tpd_B999.rds
-!output/null_FRed_B999.rds

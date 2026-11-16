@@ -1,9 +1,5 @@
 # --- 02_Data_Tables -----------------------------------------------------------
 
-# Description of the data set (supplementary tables): number of basins, species
-# and used species per realm, and the species excluded at each filtering step,
-# starting from the raw occurrence database.
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -18,13 +14,13 @@ traits <- read.table("dataPrepared/TraitFishImputed.txt", header = TRUE, sep = "
 
 pca_trait <- readRDS("dataPrepared/pca_trait.rds")
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
 TRAITS      <- c("es", "ep", "ms", "mp", "elo", "wid", "pp", "ps", "cs", "svl", "bm")
-USAGES_ALL  <- c(USAGES, "All uses")   # "All uses" includes the species used only as bait
+USAGES_ALL  <- c(USAGES, "All uses")
 POOL_LABEL  <- "All species"
 
-## --- (b) Raw occurrences -----------------------------------------------------
+## --- Raw occurrences ---------------------------------------------------------
 
 trait_complete <- traits %>%
   rownames_to_column("Species") %>%
@@ -52,15 +48,12 @@ raw_occ <- occurrences %>%
     has_realm  = !is.na(Realm)
   ) %>%
   left_join(uses_tbl, by = "sp_key") %>%
-  mutate(has_use_info = sp_key %in% uses_tbl$sp_key,
-         across(all_of(USAGES_ALL), ~ replace_na(.x, 0L)))
+  mutate(across(all_of(USAGES_ALL), ~ replace_na(.x, 0L)))
 
 analysis_set <- raw_occ %>%
   filter(is_named, has_traits, is_native, is_extant, has_realm)
 
-n_species_raw <- n_distinct(raw_occ$Species[raw_occ$is_named])
-
-# --- Basins, species and used species per realm -------------------------------
+# --- Basins and species per realm ---------------------------------------------
 
 realm_summary <- bind_rows(
   analysis_set,
@@ -77,33 +70,6 @@ realm_summary <- bind_rows(
 
 print(realm_summary)
 
-# --- Filtering cascade --------------------------------------------------------
-
-cascade_keep <- with(raw_occ, list(
-  "None (raw database)"           = rep(TRUE, nrow(raw_occ)),
-  "Valid species name"            = is_named,
-  "Complete morphological traits" = is_named & has_traits,
-  "Native occurrences only"       = is_named & has_traits & is_native,
-  "Extant species only"           = is_named & has_traits & is_native & is_extant,
-  "Realm assigned"                = is_named & has_traits & is_native & is_extant & has_realm
-))
-
-filtering_cascade <- tibble(
-  Step            = seq_along(cascade_keep) - 1L,
-  Filter_added    = names(cascade_keep),
-  N_records       = purrr::map_int(cascade_keep, sum),
-  N_species       = purrr::map_int(cascade_keep, ~ n_distinct(raw_occ$Species[.x & raw_occ$is_named])),
-  N_species_realm = purrr::map_int(cascade_keep, function(k) {
-    raw_occ %>% filter(k, is_named, has_realm) %>% distinct(Species, Realm) %>% nrow()
-  })
-) %>%
-  mutate(
-    N_species_excluded_at_step = lag(N_species) - N_species,
-    N_species_excluded_cumul   = n_species_raw - N_species,
-    Pct_of_original            = round(100 * N_species / n_species_raw, 1),
-    .after = N_species
-  )
-
 # --- Species per realm and use ------------------------------------------------
 
 pairs_status <- raw_occ %>%
@@ -119,13 +85,10 @@ use_realm_long <- purrr::map_dfr(c(POOL_LABEL, USAGES_ALL), function(u) {
 
   bind_rows(sub, sub %>% mutate(Realm = "Global")) %>%
     group_by(Realm) %>%
-    summarise(N_original = n_distinct(Species), N_retained = n_distinct(Species[retained]),
-              .groups = "drop") %>%
+    summarise(N_retained = n_distinct(Species[retained]), .groups = "drop") %>%
     mutate(Usage = u, .before = 1)
 }) %>%
   mutate(
-    N_excluded           = N_original - N_retained,
-    Pct_of_original_cell = round(100 * N_retained / N_original, 1),
     Usage = factor(Usage, levels = c(POOL_LABEL, USAGES_ALL)),
     Realm = factor(Realm, levels = c(REALMS, "Global"))
   ) %>%
@@ -157,39 +120,16 @@ exclusion_reasons <- raw_occ %>%
   arrange(Realm) %>%
   mutate(Total_excluded = rowSums(across(where(is.numeric))))
 
-# --- Coverage of use information ----------------------------------------------
-
-n_sp <- function(keep) n_distinct(raw_occ$Species[raw_occ$is_named & keep])
-
-use_coverage <- tribble(
-  ~Quantity,                                                   ~Value,
-  "Species in the raw database",                               n_species_raw,
-  "Species with human-use information available",              n_sp(raw_occ$has_use_info),
-  "Species without human-use information (counted as unused)", n_sp(!raw_occ$has_use_info),
-  "Species in the final analysis set",                         n_distinct(analysis_set$Species),
-  "Species in the analysis set with at least one use",         n_distinct(analysis_set$Species[analysis_set$`All uses` == 1L]),
-  "Species excluded by the whole cascade",                     n_species_raw - n_distinct(analysis_set$Species),
-  "Species excluded only for the lack of a realm",
-  n_distinct(setdiff(raw_occ$Species[with(raw_occ, is_named & has_traits & is_native & is_extant & !has_realm)],
-                     analysis_set$Species))
-) %>%
-  mutate(Value = as.integer(Value), Pct_of_original = round(100 * Value / n_species_raw, 1))
-
-print(filtering_cascade, n = Inf)
-print(use_realm_n, n = Inf, width = Inf)
 print(exclusion_reasons, n = Inf, width = Inf)
-print(use_coverage, n = Inf)
+print(use_realm_n, n = Inf, width = Inf)
 
 # --- Save ---------------------------------------------------------------------
 
 dir.create("output", showWarnings = FALSE)
 
 write_csv(realm_summary,     "output/Table_realm_summary.csv")
-write_csv(filtering_cascade, "output/Table_data_filtering_cascade.csv")
 write_csv(exclusion_reasons, "output/Table_data_exclusion_reasons.csv")
 write_csv(use_realm_n,       "output/Table_data_species_by_realm_usage.csv")
-write_csv(use_realm_long,    "output/data_species_by_realm_usage_long.csv")
-write_csv(use_coverage,      "output/data_use_coverage.csv")
 
 # --- Session ------------------------------------------------------------------
 

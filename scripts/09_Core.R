@@ -1,9 +1,5 @@
 # --- 09_Core ------------------------------------------------------------------
 
-# Fig. 3 (PC1-PC2) and fig. S1 (PC3-PC4): common core of the morphospaces of
-# the six realms for each use (A) and distribution of the PC scores of the used
-# species (B). Uses the contours (06), the PC scores (07) and the 4D core (08).
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -11,14 +7,12 @@ source("scripts/000_Function.R")
 
 # --- Data ---------------------------------------------------------------------
 
-contours_all  <- readRDS("output/contours.rds")          # 06
-pc_scores     <- readRDS("output/pc_scores_long.rds")    # 07
-pc_mean_null  <- readRDS("output/pc_mean_null.rds")      # 07
-core_tpd      <- readRDS("output/core_tpd.rds")          # 08
-species_realm <- read_species_realm()
-pca_trait     <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))
+contours_all  <- readRDS("output/contours.rds")
+pc_scores     <- readRDS("output/pc_scores_long.rds")
+pc_mean_null  <- readRDS("output/pc_mean_null.rds")
+core_tpd      <- readRDS("output/core_tpd.rds")
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
 FIGURES <- tribble(
   ~pc_set,   ~PCs,       ~name,
@@ -26,8 +20,7 @@ FIGURES <- tribble(
   "PC3PC4",  c(3, 4),    "FigS1"
 )
 
-CORE_4D_SPACE <- "4D (PC1-PC4)"
-CORE_4D_QUANT <- 0.95   # quantile of the 4D test written in the morphospaces
+CORE_4D_QUANT <- 0.95
 
 TITLE_A <- "A  Morphological common core of each human use across biogeographical realms"
 TITLE_B <- "B  Morphological spectra of each human use across biogeographical realms"
@@ -54,8 +47,8 @@ RIDGE_STYLE <- list(
   zero_linewidth  = 0.5,
   zero_linetype   = "solid",
   tri_size        = 0.8,
-  tri_dx          = 0.3,    # PC units right of the ridge end
-  tri_nudge       = 0.25,   # above the realm baseline
+  tri_dx          = 0.3,
+  tri_nudge       = 0.25,
   tri_stroke      = 0.2,
   tri_col         = "grey20"
 )
@@ -84,62 +77,29 @@ theme_ridges <- theme(
   axis.title.x       = element_text(size = TEXT_PT, colour = "grey30")
 )
 
-# --- 4D core test (08) --------------------------------------------------------
+# --- 4D core test -------------------------------------------------------------
 
 core_4d <- core_tpd %>%
-  filter(Space == CORE_4D_SPACE, abs(Quantile - CORE_4D_QUANT) < 1e-9)
+  filter(abs(Quantile - CORE_4D_QUANT) < 1e-9)
 
 core_4d_labels <- setNames(core_stats_label(core_4d$Observed, core_4d$SES, core_4d$Pval),
                            as.character(core_4d$Usage))
 
-# Realms whose mean differs from the null model (07): triangle on the ridges
 mean_flags <- pc_mean_null %>%
   filter(Realm %in% REALMS, Direction %in% c("Higher than random", "Lower than random")) %>%
   transmute(Usage = as.character(Usage), Realm = as.character(Realm), Axis = as.character(Axis),
             tri_shape = if_else(Direction == "Higher than random", 24L, 25L))
 
-# --- Core, species in the core, figure ----------------------------------------
+# --- Core per use -------------------------------------------------------------
 
 core_analysis <- function(pc_set, PCs, name) {
   axes <- paste0("PC", PCs)
 
-  ## --- (a) Core ---------------------------------------------------------------
+  ## --- Core ------------------------------------------------------------------
 
   core_obj <- compute_morphospace_core(contours_all, pc_set)
 
-  ## --- (b) Used species in the core -------------------------------------------
-
-  scores_xy <- pca_trait$pca_object$scores[, PCs]
-
-  used_points <- usage_long(species_realm) %>%
-    distinct(Usage, Species) %>%
-    mutate(x = scores_xy[Species, 1], y = scores_xy[Species, 2]) %>%
-    flag_in_core(core_obj$core_sf)
-
-  core_species <- used_points %>%
-    filter(in_core) %>%
-    transmute(Species, Usage = factor(Usage, levels = USAGES), in_core = 1L) %>%
-    pivot_wider(names_from = Usage, values_from = in_core, names_expand = TRUE) %>%
-    left_join(species_realm %>%
-                group_by(Species, Family) %>%
-                summarise(Realm = paste(sort(Realm), collapse = ", "), .groups = "drop"),
-              by = "Species") %>%
-    arrange(Realm, Family, Species) %>%
-    select(Species, Family, Realm, all_of(USAGES))
-
-  core_realm <- core_obj$realm %>%
-    left_join(
-      used_points %>%
-        inner_join(species_realm %>% select(Species, Realm), by = "Species", relationship = "many-to-many") %>%
-        group_by(Usage, Realm) %>%
-        summarise(n_sp_core = sum(in_core), .groups = "drop"),
-      by = c("Usage", "Realm")
-    ) %>%
-    mutate(pct_sp_core = 100 * n_sp_core / n_used,
-           Usage = factor(Usage, levels = USAGES), Realm = factor(Realm, levels = REALMS)) %>%
-    arrange(Usage, Realm)
-
-  ## --- (c) Figure -------------------------------------------------------------
+  ## --- Figure ----------------------------------------------------------------
 
   lims <- get_centered_limits(contours_all %>% filter(Realm %in% REALMS), pc_set)
 
@@ -166,7 +126,6 @@ core_analysis <- function(pc_set, PCs, name) {
   HIJK#
   "
 
-  # First pass: fixed extent (axes, margins, legend) to size the panels 1:1
   build_fig <- function(panel_w_mm = NULL) {
     layout <- if (is.null(panel_w_mm)) {
       plot_layout(design = design, widths = unit(c(1, 1, 1, 1, LEGEND_MM), c(rep("null", 4), "mm")))
@@ -187,15 +146,6 @@ core_analysis <- function(pc_set, PCs, name) {
   panel_w_mm <- (FIG_WIDTH_MM - measure_fixed_extent(build_fig(), FIG_WIDTH_MM)$width_mm) / 4
   fig        <- build_fig(panel_w_mm)
   save_figure(fig, name, FIG_WIDTH_MM, measure_fixed_extent(fig, FIG_WIDTH_MM)$height_mm)
-
-  ## --- (d) Save ---------------------------------------------------------------
-
-  write_csv(core_obj$use, paste0("output/core_", pc_set, ".csv"))
-  write_csv(core_realm,   paste0("output/core_by_realm_", pc_set, ".csv"))
-  write_csv(core_species, paste0("output/core_species_", pc_set, ".csv"), na = "")
-
-  print(core_obj$use)
-  print(core_realm %>% select(Usage, Realm, n_used, n_sp_core, pct_sp_core), n = Inf)
 }
 
 purrr::pwalk(FIGURES, core_analysis)
