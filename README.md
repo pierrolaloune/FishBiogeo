@@ -1,177 +1,114 @@
 # FishBiogeo
 
-R code and data to compare the morphological functional space of freshwater fish species used by humans across the six biogeographic realms (Neotropic, Afrotropic, Indo-Malay, Australasia, Nearctic, Palearctic). The analysis covers **8,921 native freshwater fish species**, of which **2,322 are used** for fisheries, aquaculture, the aquarium trade or game fishing. It measures how much of the morphospace used species occupy in each realm, how much of it is unique to one realm and how much is shared between realms.
+Data and R code for the manuscript:
 
-# Repository structure
+> Bouchet P., Brosse S. & Toussaint A. Beyond a common core, humans exploit regionally irreplaceable morphologies of freshwater fishes. Submitted to *Science*.
+
+## Overview
+
+The analysis compares the morphology of the freshwater fish species used by humans across the six biogeographic realms (Afrotropic, Australasia, Indo-Malay, Nearctic, Neotropic, Palearctic). Four uses are considered: fisheries, the aquarium trade, aquaculture and game fishing.
+
+The species pool contains 8,921 native and extant species recorded in 3,034 drainage basins (9,531 species × realm records). Of these, 2,322 species have at least one recorded use, including 31 species used only as bait; 2,291 species are used for at least one of the four uses analysed.
+
+Each species is described by 11 morphological traits. The traits are summarised by the first four axes of a principal component analysis (PCA, 74.0 % of the variance), and the morphological space is described by trait probability densities (TPD) on a grid of 30 cells per axis (810,000 cells). For each realm and use, the scripts compute:
+
+- the morphological richness (MRic) of the used species, as a percentage of the global morphospace of the use;
+- the morphological uniqueness (MUn), the part of the realm's morphospace occupied by no other realm;
+- the pairwise overlap between realms (P<sub>shared</sub>);
+- the common core, the part of the morphospace shared by the six realms;
+- the mean position of the used species on each PCA axis.
+
+Each metric is compared with a null model (999 randomisations).
+
+## Repository structure
 
 ```
 FishBiogeo/
-├── fishBiogeo.Rproj                            # RStudio project, sets the working directory
-├── dataPrepared/                               # All input data (see Data availability)
+├── fishBiogeo.Rproj      RStudio project; sets the working directory to the repository root
+├── renv.lock             R and package versions used for the analyses
+├── dataPrepared/         Input data (see Data)
 ├── scripts/
-│   ├── 000_Library.R                           # Packages: installs the missing ones, loads all
-│   ├── 000_Function.R                          # All functions used by the scripts
-│   ├── 000_Run_All.R                           # Runs the whole pipeline in order
-│   ├── 01_Data.R                               # Merges occurrences, traits and uses
-│   ├── 02_PCA_Realm.R                          # Splits the global PCA by realm
-│   ├── 03_Unique_FRic.R                        # Fig. 1: functional richness unique to each realm, null model Uni
-│   ├── 04_Map_FRic.R                           # Fig. 1a-b: map of FRic and uniqueness, null model Glob
-│   ├── 05_FD_Metrics.R                         # Table 1: FRic, FEve, FDiv, FRed per realm x use [LONG]
-│   ├── 06_Contours.R                           # Fig. 2: functional space contours per realm x use
-│   ├── 07_PC_Scores.R                          # Distribution and mean PC scores of used species, null model
-│   ├── 08_Core_TPD.R                           # Common core in 4D (TPD), null model and thresholds [LONG]
-│   ├── 09_Core.R                               # Fig. 2: common core shared by all realms per use, PC1-PC2 spectra
-│   ├── 10_Core_PC34.R                          # Same as Fig. 2 on PC3-PC4
-│   ├── 11_Overlap.R                            # Fig. 3: functional overlap between realms [LONG]
-│   ├── 12_Families_Realm.R                     # Fig. 4: main families (>= 10 used species and > 3%) per realm
-│   ├── 13_PCA_Circle.R                         # Correlation circles of the trait PCA
-│   ├── 14_Body_Size.R                          # Body length and mass of used species against their regional pool (SD units)
-│   ├── 15_Species_Table.R                      # Species per use x realm
-│   └── 16_Family_Table.R                       # Families per realm x use
-├── output/                                     # Tables and R objects written by the scripts
-└── figures/                                    # Fig1 ... Fig4 and FigS01 ... FigS03 for the paper
+│   ├── 000_Library.R     Installs missing packages and loads them
+│   ├── 000_Function.R    Shared parameters (realms, uses, seed, colours) and functions
+│   ├── 000_Run_All.R     Runs scripts 01 to 13 in order
+│   ├── 01_ ... 13_       Analysis scripts, in the order of the manuscript (see Scripts and outputs)
+│   └── annex/            Analyses not used in the manuscript, kept for reference
+├── output/               Tables and R objects written by the scripts
+└── figures/              Fig1 to Fig4 and FigS1 to FigS3 (PDF and PNG); Extra/ holds figures not in the manuscript
 ```
 
-# Data availability
+## Data
 
-The data used in this study are available on GitHub (https://github.com/pierrolaloune/FishBiogeo). FishMORPH data are available at https://onlinelibrary.wiley.com/doi/10.1111/geb.13395. The occurrence database from Tedesco et al., 2017 is available at https://doi.org/10.6084/m9.figshare.c.3739145. The phylogenetic database from Rabosky et al., 2019 is available at https://doi.org/10.5061/dryad.fc71cp4. FishBase is available at https://www.fishbase.org/. Source data are provided with this paper.
+All input files are in `dataPrepared/`.
 
-| Dataset | Content | Source / access |
+| File | Content | Source |
 |---|---|---|
-| `GloBasinFish.csv` | Occurrences of freshwater fish species in drainage basins, with native/exotic status, extinction status, country and realm (column `Ecoregion`). Semicolon-separated. | Tedesco et al., 2017 |
-| `TraitFishImputed.txt` | 11 morphological traits (missing values imputed) and IUCN status per species | Previous study ([FishUsage](https://github.com/pierrolaloune/FishUsage)) |
-| `pca_trait.rds` | PCA of the 11 traits for 8,970 species: scores on the first four axes, loadings, and the species x use table (`uses`) | Previous study ([FishUsage](https://github.com/pierrolaloune/FishUsage)) |
-| `tpd_trait.rds` | Trait probability density of each species in the four-axis PCA space | Previous study ([FishUsage](https://github.com/pierrolaloune/FishUsage)) |
-| `FishMORPH_Traits.rds` | Taxonomy (order, family) of each species | FISHMORPH database |
-| `FishMORPH_Phylogeny.rds` | Phylogenetic tree of the species (`ape::phylo`, 10,705 tips), names matching FISHMORPH | Rabosky et al., 2019 |
+| `GloBasinFish.csv` | Occurrences of freshwater fish species in drainage basins, with native/non-native and extinction status, country and realm (column `Ecoregion`). Semicolon-separated. | Tedesco et al. (2017), *Sci. Data* 4, 170141; data: [doi:10.6084/m9.figshare.c.3739145](https://doi.org/10.6084/m9.figshare.c.3739145) |
+| `TraitFishImputed.txt` | 11 morphological traits per species (missing values imputed) and IUCN status | FISHMORPH (Brosse et al. 2021, *Glob. Ecol. Biogeogr.* 30, 2330–2336) and FishBase; imputation in Bouchet et al. (2026, *Nat. Commun.* 17, 10697) |
+| `pca_trait.rds` | PCA of the 11 traits (8,970 species): scores, loadings, and the species × use table (`uses`) | Bouchet et al. (2026); code: [FishUsage](https://github.com/pierrolaloune/FishUsage) |
+| `tpd_trait.rds` | Trait probability density of each species in the four-axis PCA space | Bouchet et al. (2026); code: [FishUsage](https://github.com/pierrolaloune/FishUsage) |
+| `FishMORPH_Traits.rds` | Order and family of each species | FISHMORPH (Brosse et al. 2021) |
+| `FishMORPH_Phylogeny.rds` | Phylogenetic tree (`ape::phylo`, 10,705 tips) used for trait imputation in Bouchet et al. (2026). Not read by the scripts of this repository. | Rabosky et al. (2018), *Nature* 559, 392–395; data: [doi:10.5061/dryad.fc71cp4](https://doi.org/10.5061/dryad.fc71cp4) |
+| `realms_dissolved.rds` | Realm polygons (unions of drainage basins) used for the maps of Fig. 1 and Fig. 4 | Derived from Tedesco et al. (2017) |
+| `phylopic_manifest.csv`, `phylopic_silhouettes.rds` | Family silhouettes used in Fig. 4, with their PhyloPic identifiers | [PhyloPic](https://www.phylopic.org); credits and licences in `output/phylopic_credits.csv` |
 
-# Reproducing the analysis
+Human uses were retrieved from FishBase (Froese & Pauly, [www.fishbase.org](https://www.fishbase.org)) as described in Bouchet et al. (2026).
 
-Requires R 4.3 or later (tested with **R 4.3.2** on Windows 11). Follow the steps in order.
+Script 01 merges these files into `dataPrepared/species_realm.rds` (one row per native, extant species × realm), which all the other scripts read. This file is not distributed.
 
-## Step 1. Download the repository
+## Requirements
 
-With git:
-
-```bash
-git clone https://github.com/pierrolaloune/FishBiogeo.git
-```
-
-Without git: on the GitHub page, click **Code > Download ZIP** and unzip it. The folder is then called `FishBiogeo-main`, which changes nothing.
-
-## Step 2. Open the project
-
-Double-click `fishBiogeo.Rproj`. RStudio opens with the working directory set to the repository root. All paths in the scripts are relative to this folder.
-
-Without RStudio, set the working directory by hand:
+R and the packages listed in `scripts/000_Library.R`. The exact versions used for the analyses (R 4.5.2) are recorded in `renv.lock`. To install them:
 
 ```r
-setwd("path/to/FishBiogeo")
+install.packages("renv")
+renv::restore()
 ```
 
-Check that R finds the data. This must return `TRUE`:
+Without `renv`, missing packages are installed from CRAN (current versions) the first time a script is run. Both steps need an internet connection; the analyses themselves run offline. On macOS and Linux, `sf` requires the GDAL, GEOS and PROJ system libraries (see [r-spatial.github.io/sf](https://r-spatial.github.io/sf/#installing)).
 
-```r
-file.exists("dataPrepared/GloBasinFish.csv")
-```
+## Reproducing the analysis
 
-Start from an empty session. In RStudio: **Session > Restart R**.
-
-## Step 3. Install the packages
-
-```r
-source("scripts/000_Library.R")
-```
-
-This installs the missing packages from CRAN with their dependencies, then loads them. The first time, it can take several minutes. If a package cannot be loaded, a warning gives its name.
-
-Versions used for the analysis:
-
-| Package | Version | Package | Version |
-|---|---|---|---|
-| tidyverse | 2.0.0 | future | 1.34.0 |
-| patchwork | 1.3.2 | furrr | 0.3.1 |
-| cowplot | 1.2.0 | sf | 1.0.20 |
-| ggridges | 0.5.7 | rnaturalearth | 1.2.0 |
-| ggrepel | 0.9.6 | rnaturalearthdata | 1.0.0 |
-| paletteer | 1.7.0 | rphylopic | 1.7.0 |
-| funspace | 0.2.2 | grImport2 | 0.3.3 |
-| ape | 5.8.1 | moments | 0.14.1 |
-| mvtnorm | 1.3.3 | | |
-
-## Step 4. Run the whole analysis
+1. Download the repository (`git clone https://github.com/pierrolaloune/FishBiogeo.git`, or *Code > Download ZIP* on GitHub).
+2. Open `fishBiogeo.Rproj` in RStudio, or set the working directory to the repository root with `setwd()`. All paths are relative to this folder.
+3. Start a new R session and run:
 
 ```r
 source("scripts/000_Run_All.R")
 ```
 
-The console prints `Running scripts/...` at the start of each script. Messages such as `Picking joint bandwidth of ...` or the `sf` note on planar coordinates are expected. Most scripts run in under a minute.
+Each script can also be run on its own, provided that the scripts it depends on (column *Requires* below) have been run once.
 
-> **Cached null models [LONG].** The three slowest steps are null models with 999 randomisations. Their results are **stored in** `output/SES_FRed_B999.rds` (script 05), `output/core_tpd_null_global_B999.rds` (script 08) and `output/overlap_ses_pairwise_B999.rds` (script 11), and the scripts read these files instead of recomputing them. To recompute them from scratch, delete the three files before Step 4. They run in parallel on all CPU cores but two.
->
-> **Same results at every run.** Every null model uses a fixed seed.
->
-> **P-values of the null models.** All null models use the position of the observed value in the null distribution: P = (1 + n null < observed + n null = observed / 2) / (999 + 1), ties counted for half. P > 0.975 means the observed value is higher than random, P < 0.025 lower than random. No multiple-testing adjustment is applied. The classical tests of script 07 (Kruskal-Wallis, Wilcoxon) report raw P values.
->
-> **No internet needed** once the packages are installed. PhyloPic is only queried if an image listed in `phylopic_manifest.csv` is missing from `phylopic_silhouettes.rds`.
+### Null models
 
-## Step 5 (optional). Run the scripts one by one
+All null models use 999 randomisations and a single seed (`SEED = 123`, set in `000_Function.R`), from which the seed of each randomisation is derived; repeated runs give identical results. The standardised effect size is SES = (observed − mean of the null distribution) / standard deviation of the null distribution. The P value is the position of the observed value in the null distribution, P = (1 + n<sub>null < obs</sub> + n<sub>null = obs</sub> / 2) / (999 + 1). Values of P below 0.025 or above 0.975 indicate an observed value lower or higher than expected by chance. No correction for multiple tests is applied.
 
-Each script loads its own packages, functions and data. It can be run alone once the scripts it depends on have been run at least once.
+The null model of the common core (script 08) is long: it is run once, saved in `output/null_core_tpd_B999.rds` and read back on later runs; delete this file to recompute it. The overlap null model (script 05) runs in parallel on all cores but two; its results do not depend on the number of cores. The full pipeline takes about 15 minutes on a 12-core computer, most of it in script 06.
 
-| Order | Script | Paper | Run first |
-|---|---|---|---|
-| 1 | `01_Data.R` | | nothing |
-| 2 | `02_PCA_Realm.R` | | 01 |
-| 3 | `03_Unique_FRic.R` | Fig. 1 | 01 |
-| 4 | `04_Map_FRic.R` | Fig. 1a-b | 01, 03 |
-| 5 | `05_FD_Metrics.R` | Table 1 | 01 |
-| 6 | `06_Contours.R` | Fig. 2 | 01, 02 |
-| 7 | `07_PC_Scores.R` | Supplementary | 01 |
-| 8 | `08_Core_TPD.R` | Fig. 2 (4D test) | 01 |
-| 9 | `09_Core.R` | Fig. 2 | 01, 06, 07, 08 |
-| 10 | `10_Core_PC34.R` | Supplementary | 01, 06, 07, 08 |
-| 11 | `11_Overlap.R` | Fig. 3 | 01 |
-| 12 | `12_Families_Realm.R` | Fig. 4 | 01 |
-| 13 | `13_PCA_Circle.R` | Supplementary | nothing |
-| 14 | `14_Body_Size.R` | Supplementary | 01 |
-| 15 | `15_Species_Table.R` | Supplementary | 01 |
-| 16 | `16_Family_Table.R` | Supplementary | 01 |
+## Scripts and outputs
 
-## Step 6. Find the results
+Figure numbers refer to the submitted manuscript (Fig.) and its supplementary materials (fig. S). Files whose name starts with `Table_` are the supplementary tables.
 
-Tables and R objects are written to `output/`. Figures of the paper are written to `figures/Fig1` ... `figures/Fig4` and `figures/FigS01` ... `figures/FigS03`.
+| Script | Analysis | Manuscript | Main outputs | Requires |
+|---|---|---|---|---|
+| `01_Data.R` | Merges occurrences, traits, taxonomy and uses; keeps native, extant species with complete traits | Data | `dataPrepared/species_realm.rds` | – |
+| `02_Data_Tables.R` | Basins, species and used species per realm; species excluded at each filtering step | Supplementary tables (data) | `output/Table_realm_summary.csv`, `output/Table_data_*.csv` | – |
+| `03_Richness_Uniqueness.R` | MRic and MUn per realm and use; null models drawing in the global pool of the use, in the regional fauna, and against the other realms' fauna | Fig. 1; supplementary table (Uni, Glob) | `output/richness_uniqueness.rds`, `output/Table_richness_uniqueness.csv` | 01 |
+| `04_Map_Richness.R` | Map of MRic and MUn, SES | Fig. 1 | `figures/Fig1` | 03 |
+| `05_Overlap.R` | Pairwise overlap between realms, null model | Fig. 2; supplementary table (overlap) | `figures/Fig2`, `output/Table_overlap.csv` | 01 |
+| `06_Contours.R` | 95 % density contours per realm and use (PC1–PC2, PC3–PC4) | Input of Fig. 3 and fig. S1 | `output/contours.rds` | 01 |
+| `07_PC_Scores.R` | Mean PC scores of used species against the regional fauna; one-sample *t*-test of the realm means against 0 | Fig. 3B, fig. S1B; supplementary tables (mean PC scores, *t*-test) | `output/Table_pc_mean_null.csv`, `output/Table_pc_realm_shift_ttest.csv` | 01 |
+| `08_Core_TPD.R` | Common core in the four-dimensional TPD space at the 90, 95 and 99 % thresholds, null model | Fig. 3A (values); supplementary table (thresholds) | `output/core_tpd.rds`, `output/Table_core_thresholds.csv` | 01 |
+| `09_Core.R` | Common core and PC score distributions, on PC1–PC2 and PC3–PC4 | Fig. 3, fig. S1 | `figures/Fig3`, `figures/FigS1`, `output/core_*.csv` | 06, 07, 08 |
+| `10_Families_Realm.R` | Main families of used species per realm (≥ 10 used species and > 3 % of the realm's used species); endemic families | Fig. 4 | `figures/Fig4`, `output/families_top_by_realm.csv` | 01 |
+| `11_PCA_Circle.R` | Correlation circles of the trait PCA | fig. S2 | `figures/FigS2` | – |
+| `12_Family_Table.R` | Families with the most used species per realm and use | fig. S3 | `figures/FigS3`, `output/Table_families_by_realm_usage.csv` | 01 |
+| `13_Body_Size.R` | Body length and mass of used species against their regional fauna (SD units) | – | `output/body_size_z*.csv` | 01 |
+| `annex/Functional_metrics.R` | FRic, FEve, FDiv and FRed per realm and use, null models (not used in the manuscript) | – | `output/annex_functional_metrics.csv` | 01 |
 
-| Paper | Result | File | Script |
-|---|---|---|---|
-| Fig. 1 | Functional richness unique to each realm, null model (Uni) | `output/realm_usage_uniqueness.csv` | 03 |
-| Supplementary | Functional richness unique to each realm, null model with draws in each realm's native fauna | `output/realm_usage_fric_uni_regional_table.csv` | 03 |
-| Fig. 1 | Realm FRic against the global pool, null model (Glob) | `output/realm_usage_fric_ses.csv` | 04 |
-| Table 1 | FRic, FEve, FDiv and FRed per realm and use, null models | `output/Table_Functional_metrics_SES.csv` | 05 |
-| Fig. 2 | Morphospace core shared by all realms, and the species in it | `output/morphospace_core_use*.csv`, `output/morphospace_core_species.csv` | 09 |
-| Fig. 2 | 4D common core, null model (traits permuted among the species used worldwide, same species per realm and same species shared between realms), at the 90, 95 and 99% thresholds | `output/morphospace_core_4D_threshold.csv` | 09 (from 08) |
-| Fig. 2 | Mean PC1-PC2 scores against random draws within each realm | `output/morphospace_mean_PC_SES_PC1PC2.csv` | 09 (from 07) |
-| Supplementary | Same as Fig. 2 on PC3-PC4 | `output/morphospace_*_PC3PC4.csv` | 10 |
-| Fig. 3 | Functional overlap between realms, null model (each realm pair drawn among the species used worldwide, same number of species per realm and of shared species) | `output/overlap_ecoregion_ses_pvalues.csv` | 11 |
-| Fig. 3 | Share of the global morphospace of each use occupied by each realm | `output/overlap_node_pct_global_science.csv` | 11 |
-| Fig. 4 | Main and endemic families per realm | `output/top_families_by_realm.csv`, `output/Supplementary_Table_Endemic_Families_byRealm.csv` | 12 |
-| Supplementary | Distribution and mean PC scores of used species | `output/skew_kurt_*.csv`, `output/mean_PC_*.csv` | 07 |
-| Fig. 2 | Shift of the realm mean PC scores from 0, one-sample t-test (one realm = one replicate) | `output/mean_PC_realm_shift_ttest*.csv` | 07 |
-| Supplementary | Body length and mass of used species against their regional pool, in SD units | `output/body_size_z_*.csv` | 14 |
-| Supplementary | Species per use x realm | `output/Table_S03_*.csv` | 15 |
-| Supplementary | Families per realm x use | `output/Supplementary_Table_Families_byRealm*.csv` | 16 |
+Following expert advice, Gobiidae are not counted among the main used families of the Palearctic (scripts 10 and 12).
 
-# Troubleshooting
+## Contact
 
-- `cannot open file 'scripts/000_Library.R'`: the working directory is not the repository root. Go back to Step 2.
-- `there is no package called 'missForest'` when `funspace` loads: run `install.packages("missForest")`, then restart R.
-- `sf` does not install on macOS or Linux: install GDAL, GEOS and PROJ first (https://r-spatial.github.io/sf/#installing).
-- A script stops because a file in `output/` is missing: run the scripts listed in "Run first" (Step 5).
-
-# Contact
-
-**Pierre Bouchet**, CRBE, Université de Toulouse, France
-
-- <pierre.bouchet@utoulouse.fr>
-- <pierrebdef@gmail.com>
-- https://pierrolaloune.github.io/
+Pierre Bouchet, Centre de Recherche sur la Biodiversité et l'Environnement (CRBE), Université de Toulouse, France
+pierre.bouchet@utoulouse.fr · https://pierrolaloune.github.io/
