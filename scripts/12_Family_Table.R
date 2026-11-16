@@ -1,8 +1,5 @@
 # --- 12_Family_Table ----------------------------------------------------------
 
-# Families with the most species in each realm, and with the most used species
-# in each realm and use: supplementary tables and fig. S3 (top three families).
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -12,14 +9,11 @@ source("scripts/000_Function.R")
 
 species_realm <- read_species_realm()
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
-TOP_N_REALM <- 5L    # families per realm
-TOP_N_USAGE <- 10L   # families per realm x use (Word table)
-TOP_N_FIG   <- 3L    # families per realm x use (fig. S3)
+TOP_N_USAGE <- 10L
+TOP_N_FIG   <- 3L
 
-# Families removed from a realm on expert advice (not a main used family there),
-# as in script 10; their species still count in N
 EXPERT_EXCLUSIONS <- tribble(
   ~Realm,       ~Family,
   "Palearctic", "Gobiidae"
@@ -30,27 +24,8 @@ TABLE_PT   <- 8
 FIG_H_MM   <- 115
 LABEL_PT   <- 5.5
 
-# --- Families by realm --------------------------------------------------------
-
-families_realm <- species_realm %>%
-  count(Realm, Family, name = "n_species") %>%
-  group_by(Realm) %>%
-  mutate(n_realm = sum(n_species), pct_species = 100 * n_species / n_realm,
-         rank = rank(-n_species, ties.method = "min")) %>%
-  arrange(Family, .by_group = TRUE) %>%
-  slice_max(n_species, n = TOP_N_REALM, with_ties = FALSE) %>%
-  ungroup() %>%
-  mutate(Realm = factor(Realm, levels = REALMS)) %>%
-  arrange(Realm, rank)
-
-table_families_realm <- families_realm %>%
-  transmute(Realm = as.character(Realm), Rank = rank, Family, `n species` = n_species,
-            `n realm` = n_realm, `% of realm` = round(pct_species, 2))
-
 # --- Families by realm x use --------------------------------------------------
 
-# Species in several realms are counted in each; a species with several uses in each use.
-# Ties are listed alphabetically; `position` is the row in the table.
 families_usage_all <- usage_long(species_realm) %>%
   left_join(distinct(species_realm, Species, Family), by = "Species") %>%
   count(Realm, Usage, Family, name = "n_species") %>%
@@ -65,7 +40,6 @@ families_usage_all <- usage_long(species_realm) %>%
   ungroup() %>%
   mutate(Realm = factor(Realm, levels = REALMS), Usage = factor(Usage, levels = USAGES))
 
-# Top N, flagging kept families tied with families cut beyond the top N
 families_usage <- families_usage_all %>%
   group_by(Realm, Usage) %>%
   mutate(
@@ -89,7 +63,7 @@ table_families_usage <- families_usage %>%
     `n families tied not shown` = if_else(tied_cut, n_tied, 0L)
   )
 
-# --- Word table: one block per use, two columns per realm ---------------------
+# --- Word table ---------------------------------------------------------------
 
 realm_keys <- as.vector(t(outer(REALMS, c("fam", "n"), paste, sep = "__")))
 
@@ -173,7 +147,7 @@ caption <- officer::fpar(
 )
 
 note <- officer::fpar(
-  officer::ftext("*Tied at the cut-off with one or more families of equal n not shown (full list in families_by_realm_usage_all.csv).",
+  officer::ftext("*Tied at the cut-off with one or more families of equal n not shown.",
                  txt_note),
   fp_p = officer::fp_par(padding.top = 3)
 )
@@ -188,7 +162,7 @@ word_doc <- officer::read_docx() %>%
                                      header = 0.3, footer = 0.3, gutter = 0)
   ))
 
-# --- Fig. S3: top three families, small multiples -----------------------------
+# --- Fig. S3 ------------------------------------------------------------------
 
 BAR_LO <- -0.32
 BAR_HI <-  0.06
@@ -234,9 +208,7 @@ fig <- ggplot(fig_df) +
 
 # --- Save ---------------------------------------------------------------------
 
-write_csv(table_families_realm, "output/Table_families_by_realm.csv", na = "")
 write_csv(table_families_usage, "output/Table_families_by_realm_usage.csv", na = "")
-write_csv(families_usage_all %>% select(-position), "output/families_by_realm_usage_all.csv", na = "")
 print(word_doc, target = "output/Table_families_by_realm_usage.docx")
 
 save_figure(fig, "FigS3", FIG_WIDTH_MM, FIG_H_MM)

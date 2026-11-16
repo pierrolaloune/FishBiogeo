@@ -1,7 +1,5 @@
 # --- 000_Function -------------------------------------------------------------
 
-# Shared parameters and functions called by the analysis scripts.
-
 # --- Shared parameters --------------------------------------------------------
 
 REALMS <- c("Afrotropic", "Australasia", "Indo-Malay", "Nearctic", "Neotropic", "Palearctic")
@@ -16,18 +14,15 @@ REALM_PALETTE <- c(
   "Palearctic"  = "#046865"
 )
 
-# Null models: one seed for the whole pipeline, 999 randomisations
 SEED   <- 123L
 N_REPS <- 999L
 
-# Significance colours (Okabe-Ito): orange = higher, blue = lower than random
 SIG_PALETTE <- c(
   "Higher than random"        = "#D55E00",
   "Not different from random" = "grey80",
   "Lower than random"         = "#0072B2"
 )
 
-# Figures: Science double-column width and font sizes (pt)
 FIG_WIDTH_MM <- 183
 TITLE_PT     <- 8
 TEXT_PT      <- 6
@@ -35,12 +30,10 @@ TICK_PT      <- 5
 
 # --- Data ---------------------------------------------------------------------
 
-# One row per native, extant species x realm (script 01)
 read_species_realm <- function() {
   readRDS("dataPrepared/species_realm.rds")
 }
 
-# One row per realm x species x use, for the species used for that use
 usage_long <- function(species_realm, usages = USAGES) {
   species_realm %>%
     select(Realm, Species, all_of(usages)) %>%
@@ -49,14 +42,12 @@ usage_long <- function(species_realm, usages = USAGES) {
     select(-used)
 }
 
-# --- Seeds and parallel computing ---------------------------------------------
+# --- Seeds and parallel -------------------------------------------------------
 
-# Seed of one randomisation, derived from SEED and a key (use, realm, ...)
 seed_for <- function(key, seed = SEED) {
   as.integer((seed + 1000L * sum(utf8ToInt(key))) %% .Machine$integer.max)
 }
 
-# All cores but two
 n_workers <- function(reserve = 2L) {
   n <- parallel::detectCores(logical = TRUE)
   if (is.na(n)) n <- 1L
@@ -64,10 +55,6 @@ n_workers <- function(reserve = 2L) {
 }
 
 # --- SES and P ----------------------------------------------------------------
-
-# P = position of the observed value in the null distribution:
-# P = (1 + #null < obs + #null == obs / 2) / (B + 1), ties counted for half.
-# P > 0.975 = higher than random, P < 0.025 = lower than random.
 
 null_significant <- function(p, alpha = 0.05) {
   !is.na(p) & (p < alpha / 2 | p > 1 - alpha / 2)
@@ -134,24 +121,17 @@ fmt_num <- function(x, digits = 2) {
 
 # --- TPD cells ----------------------------------------------------------------
 
-# Occupied cells of each species TPD on the 4D grid
 species_cells <- function(tpd_trait) {
   lapply(tpd_trait$TPDs, function(x) x[, "notZeroIndex"])
 }
 
-# Occupied cells of a set of species (presence-based morphological richness)
 cells_of <- function(species, sp_cells) {
   unique(unlist(sp_cells[species], use.names = FALSE))
 }
 
-# --- Richness and uniqueness null models (script 03) --------------------------
+# --- Richness and uniqueness --------------------------------------------------
 
-# Uni: the species used for u are drawn without replacement from the global pool
-# of the use (or from the realm's own fauna if realm_pools is given), with the
-# observed number of species per realm; MUn = % of the realm's cells occupied
-# by no other realm.
-null_unique_one_usage <- function(u, usage_tbl, pool_global, realms, sp_cells,
-                                  key = u, realm_pools = NULL,
+null_unique_one_usage <- function(u, usage_tbl, pool, realms, sp_cells,
                                   n_reps = N_REPS, seed = SEED) {
   n_sp <- vapply(realms, function(r) {
     length(unique(usage_tbl$Species[usage_tbl$Usage == u & usage_tbl$Realm == r]))
@@ -159,13 +139,10 @@ null_unique_one_usage <- function(u, usage_tbl, pool_global, realms, sp_cells,
 
   null_mat <- matrix(NA_real_, nrow = length(realms), ncol = n_reps, dimnames = list(realms, NULL))
 
-  set.seed(seed_for(key, seed))
+  set.seed(seed_for(u, seed))
 
   for (b in seq_len(n_reps)) {
-    cells <- lapply(realms, function(r) {
-      pool <- if (is.null(realm_pools)) pool_global else realm_pools[[r]]
-      cells_of(sample(pool, n_sp[[r]], replace = FALSE), sp_cells)
-    })
+    cells <- lapply(realms, function(r) cells_of(sample(pool, n_sp[[r]], replace = FALSE), sp_cells))
     names(cells) <- realms
 
     for (r in realms) {
@@ -177,38 +154,6 @@ null_unique_one_usage <- function(u, usage_tbl, pool_global, realms, sp_cells,
   tibble::tibble(Realm = realms, Usage = u, null_vals = lapply(realms, function(r) null_mat[r, ]))
 }
 
-# Uniqueness against the whole fauna of the other realms: % of the cells filled
-# by the used species of realm r that no native species (used or not) of any
-# other realm occupies. Null: same number of species drawn from realm r's fauna.
-null_unique_vs_fauna <- function(u, usage_tbl, realm_pools, sp_cells,
-                                 n_reps = N_REPS, seed = SEED) {
-  realms      <- intersect(names(realm_pools), unique(usage_tbl$Realm[usage_tbl$Usage == u]))
-  cells_fauna <- lapply(realm_pools, cells_of, sp_cells = sp_cells)
-
-  share_unique <- function(sp, cells_other) {
-    cells <- cells_of(sp, sp_cells)
-    100 * length(setdiff(cells, cells_other)) / length(cells)
-  }
-
-  purrr::map_dfr(realms, function(r) {
-    sp_used     <- unique(usage_tbl$Species[usage_tbl$Usage == u & usage_tbl$Realm == r])
-    cells_other <- unique(unlist(cells_fauna[setdiff(names(realm_pools), r)], use.names = FALSE))
-
-    set.seed(seed_for(paste0(u, "_", r, "_fauna"), seed))
-    null_vals <- vapply(
-      seq_len(n_reps),
-      function(b) share_unique(sample(realm_pools[[r]], length(sp_used), replace = FALSE), cells_other),
-      numeric(1)
-    )
-
-    perm_stats(share_unique(sp_used, cells_other), null_vals) %>%
-      mutate(Realm = r, Usage = u, n_sp = length(sp_used), n_pool = length(realm_pools[[r]]),
-             .before = 1)
-  })
-}
-
-# Glob: % of the global morphospace of the use occupied by the realm. Null:
-# same number of species drawn from the global pool of the use.
 null_richness_global <- function(u, usage_tbl, realms, sp_cells,
                                  n_reps = N_REPS, seed = SEED) {
   pool     <- unique(usage_tbl$Species[usage_tbl$Usage == u])
@@ -229,10 +174,8 @@ null_richness_global <- function(u, usage_tbl, realms, sp_cells,
   })
 }
 
-# --- Overlap (script 05) ------------------------------------------------------
+# --- Overlap ------------------------------------------------------------------
 
-# Proportion of shared morphospace (Pshared) of two TPDc given as probability
-# vectors over the same cells (Carmona et al. 2016, TPD package)
 pair_overlap <- function(a, b) {
   both <- a > 0 & b > 0
   O    <- sum(pmin(a[both], b[both]))
@@ -243,8 +186,6 @@ pair_overlap <- function(a, b) {
   1 - (2 * min(B, C)) / (A + 2 * min(B, C))
 }
 
-# Cells x species sparse matrix of TPD probabilities, restricted to the cells
-# occupied by the species
 tpd_matrix <- function(species, tpd_trait) {
   tpd_sp <- tpd_trait$TPDs[species]
   cells  <- unlist(lapply(tpd_sp, function(x) x[, "notZeroIndex"]), use.names = FALSE)
@@ -255,16 +196,11 @@ tpd_matrix <- function(species, tpd_trait) {
   )
 }
 
-# Pshared of two species sets (columns of M), TPDc = mean of the species TPDs
 overlap_of <- function(M, i_a, i_b) {
   pair_overlap(Matrix::rowSums(M[, i_a, drop = FALSE]) / length(i_a),
                Matrix::rowSums(M[, i_b, drop = FALSE]) / length(i_b))
 }
 
-# Observed Pshared of each realm pair and null model in the global pool of the
-# use: the k species shared by the two realms, then the nA - k and nB - k species
-# found in only one of them, are drawn without replacement among the species used
-# worldwide. Richness of both realms and number of shared species are fixed.
 null_overlap_one_usage <- function(species_by_realm, tpd_trait, n_reps = N_REPS, seed = SEED) {
   pool  <- unique(unlist(species_by_realm, use.names = FALSE))
   M     <- tpd_matrix(pool, tpd_trait)
@@ -280,7 +216,6 @@ null_overlap_one_usage <- function(species_by_realm, tpd_trait, n_reps = N_REPS,
 
   null_mat <- furrr::future_map(seq_len(n_reps), function(b) {
     vapply(n, function(nj) {
-      # draw[1:k] shared, then nA - k in A only, then nB - k in B only
       draw <- sample.int(length(pool), nj[["nA"]] + nj[["nB"]] - nj[["k"]])
       i_a  <- draw[seq_len(nj[["nA"]])]
       i_b  <- draw[c(seq_len(nj[["k"]]), nj[["nA"]] + seq_len(nj[["nB"]] - nj[["k"]]))]
@@ -297,7 +232,6 @@ null_overlap_one_usage <- function(species_by_realm, tpd_trait, n_reps = N_REPS,
 
 # --- PCA ----------------------------------------------------------------------
 
-# PC1 sign reversed so that high PC1 scores mean a large body size
 flip_pc1 <- function(pca_obj) {
   pca_obj$pca_object$scores[, 1]   <- -pca_obj$pca_object$scores[, 1]
   pca_obj$pca_object$loadings[, 1] <- -pca_obj$pca_object$loadings[, 1]
@@ -317,7 +251,7 @@ subset_pca_to_species <- function(pca_obj, species_keep) {
   pca_obj
 }
 
-# --- Density contours (script 06) ---------------------------------------------
+# --- Density contours ---------------------------------------------------------
 
 build_funspace_with_n <- function(pca_sub, usage, PCs, n_divisions = 200, threshold = 0.999) {
   if (is.null(pca_sub) || !usage %in% colnames(pca_sub$uses)) {
@@ -352,41 +286,13 @@ extract_contour_df <- function(fs_obj, quant_level = 0.95) {
   purrr::imap_dfr(cl, function(ln, i) tibble(piece = i, x = ln$x, y = ln$y))
 }
 
-# Contours of the six realms, one panel per use; dashed = fewer than 10 used species
-plot_contours <- function(contours_all, pc_set, PCs, low_n_threshold = 10,
-                          fill_alpha = 0.10, linewidth = 0.7) {
-  lab_ok  <- paste0("n >= ", low_n_threshold)
-  lab_low <- paste0("Low n (< ", low_n_threshold, ")")
-
-  contours_all %>%
-    filter(PCset == pc_set, Realm %in% REALMS) %>%
-    mutate(
-      Usage    = factor(Usage, levels = USAGES),
-      Realm    = factor(Realm, levels = REALMS),
-      n_status = factor(if_else(low_n_flag, lab_low, lab_ok), levels = c(lab_ok, lab_low))
-    ) %>%
-    ggplot(aes(x = x, y = y, group = interaction(Realm, piece))) +
-    geom_polygon(aes(fill = Realm, colour = Realm, linetype = n_status),
-                 alpha = fill_alpha, linewidth = linewidth) +
-    scale_fill_manual(values = REALM_PALETTE, drop = FALSE) +
-    scale_colour_manual(values = REALM_PALETTE, drop = FALSE) +
-    scale_linetype_manual(values = c("solid", "22"), drop = FALSE) +
-    facet_wrap(~ Usage, nrow = 1) +
-    coord_equal() +
-    labs(x = paste0("PC", PCs[1]), y = paste0("PC", PCs[2])) +
-    theme_minimal(base_size = 12) +
-    theme(panel.grid = element_blank(), legend.position = "none",
-          strip.text = element_text(face = "bold"))
-}
-
-# Square limits centred on 0, shared by both axes (a shifted morphospace stays shifted)
 get_centered_limits <- function(contours_all, pc_set, pad_frac = 0.05) {
   dat <- contours_all %>% filter(PCset == pc_set)
   m   <- max(abs(c(dat$x, dat$y)), na.rm = TRUE) * (1 + pad_frac)
   list(xlim = c(-m, m), ylim = c(-m, m))
 }
 
-# --- Morphospace core (script 09) ---------------------------------------------
+# --- Morphospace core ---------------------------------------------------------
 
 polygons_only <- function(geom) {
   if (length(geom) == 0 || all(sf::st_is_empty(geom))) {
@@ -410,7 +316,6 @@ contours_to_sf <- function(ctr_df) {
 
   if (length(rings) == 0) return(NULL)
 
-  # Nested contour pieces are holes: even-odd fill via symmetric difference
   polygons_only(sf::st_make_valid(Reduce(sf::st_sym_difference, rings)))
 }
 
@@ -422,8 +327,6 @@ sfc_to_polygon_df <- function(geom) {
   tibble(x = xy[, "X"], y = xy[, "Y"], poly = xy[, "L2"], ring = xy[, "L1"])
 }
 
-# Core = part of the 95% contours shared by all realms for a use;
-# non-core = part of each realm's contour outside the core
 compute_morphospace_core <- function(contours_all, pc_set) {
   dat <- contours_all %>% filter(PCset == pc_set, Realm %in% REALMS)
 
@@ -442,45 +345,17 @@ compute_morphospace_core <- function(contours_all, pc_set) {
               "; core computed on the remaining realms", call. = FALSE)
     }
 
-    core      <- polygons_only(Reduce(sf::st_intersection, realm_geom))
-    union_all <- polygons_only(Reduce(sf::st_union, realm_geom))
-    non_core  <- purrr::map(realm_geom, ~ polygons_only(sf::st_difference(.x, core)))
-
-    area_core  <- as.numeric(sf::st_area(core))
-    area_union <- as.numeric(sf::st_area(union_all))
+    core     <- polygons_only(Reduce(sf::st_intersection, realm_geom))
+    non_core <- purrr::map(realm_geom, ~ polygons_only(sf::st_difference(.x, core)))
 
     list(
-      use = tibble(Usage = u, n_realms = length(realm_geom), area_core = area_core,
-                   area_union = area_union, pct_core = 100 * area_core / area_union),
-      realm = tibble(
-        Usage         = u,
-        Realm         = names(realm_geom),
-        area_realm    = purrr::map_dbl(realm_geom, ~ as.numeric(sf::st_area(.x))),
-        area_non_core = purrr::map_dbl(non_core, ~ as.numeric(sf::st_area(.x)))
-      ) %>%
-        left_join(distinct(d_u, Realm, n_used), by = "Realm") %>%
-        mutate(pct_realm_in_core = 100 * area_core / area_realm),
       core     = sfc_to_polygon_df(core) %>% mutate(Usage = u),
       non_core = purrr::imap_dfr(non_core, ~ sfc_to_polygon_df(.x) %>% mutate(Realm = .y)) %>%
-        mutate(Usage = u),
-      core_sf  = core
+        mutate(Usage = u)
     )
   })
 
-  out <- purrr::map(c(use = "use", realm = "realm", core = "core", non_core = "non_core"),
-                    ~ bind_rows(purrr::map(per_use, .x)))
-  out$core_sf <- setNames(purrr::map(per_use, "core_sf"), USAGES)
-  out
-}
-
-# points_df: one row per Usage x species (x, y); in_core = inside the core of its use
-flag_in_core <- function(points_df, core_sf) {
-  purrr::map_dfr(names(core_sf), function(u) {
-    d_u <- points_df %>% filter(Usage == u)
-    if (nrow(d_u) == 0) return(d_u %>% mutate(in_core = logical()))
-    pts <- sf::st_as_sf(d_u, coords = c("x", "y"), remove = FALSE)
-    d_u %>% mutate(in_core = lengths(sf::st_intersects(pts, core_sf[[u]])) > 0)
-  })
+  purrr::map(c(core = "core", non_core = "non_core"), ~ bind_rows(purrr::map(per_use, .x)))
 }
 
 plot_morphospace_core <- function(core_obj, usage, lims, style) {
@@ -505,7 +380,6 @@ plot_morphospace_core <- function(core_obj, usage, lims, style) {
     coord_equal(xlim = lims$xlim, ylim = lims$ylim, expand = FALSE, clip = "off")
 }
 
-# Realm colours (contour lines) + common core, drawn as a compact key column
 plot_realm_legend <- function(core_style, text_pt = TEXT_PT, line_len = 0.5,
                               linewidth = 0.5, key_size = 2, gap = 1.4, pad = 4) {
   n     <- length(REALM_PALETTE)
@@ -519,57 +393,38 @@ plot_realm_legend <- function(core_style, text_pt = TEXT_PT, line_len = 0.5,
                fill = core_style$core_fill, colour = core_style$core_col) +
     geom_text(data = bind_rows(lines, core), aes(x = line_len + 0.3, y = y, label = label),
               hjust = 0, size = text_pt / .pt, colour = "grey20") +
-    # pad: empty rows split above and below to keep the keys close together
     coord_cartesian(xlim = c(0, 5), ylim = c(-(n + gap) - 0.5 - pad / 2, -0.5 + pad / 2),
                     expand = FALSE, clip = "off") +
     theme_void()
 }
 
-# 4D core test (script 08) written in each morphospace panel
 core_stats_label <- function(pct, ses, p) {
   ses_txt <- ifelse(is.finite(ses), sprintf("%.1f", ses), "n.a.")
   p_txt   <- ifelse(p < 0.001, "P < 0.001", paste("P =", fmt_p(p)))
   sprintf("Core 4D = %.2f%%\nSES = %s   %s", pct, ses_txt, p_txt)
 }
 
-# --- TPD core (script 08) -----------------------------------------------------
+# --- TPD core -----------------------------------------------------------------
 
-# Species TPD cells on the 4D grid (c4) and projected on PC1 x PC2 (c2)
 tpd_species_cells <- function(tpd_trait) {
-  n_div <- length(unique(tpd_trait$data$evaluation_grid[, 1]))
-  lapply(tpd_trait$TPDs, function(m) {
-    i <- m[, "notZeroIndex"]
-    list(
-      c4 = i,
-      c2 = ((i - 1) %% n_div) + n_div * (((i - 1) %/% n_div) %% n_div) + 1,
-      p  = m[, "notZeroProb"]
-    )
-  })
+  lapply(tpd_trait$TPDs, function(m) list(c4 = m[, "notZeroIndex"], p = m[, "notZeroProb"]))
 }
 
-# Smallest set of cells holding a share q of the probability
 tpd_hdr_cells <- function(p, cells, q) {
   o  <- order(p, decreasing = TRUE)
   cs <- cumsum(p[o]) / sum(p)
   cells[o[seq_len(which(cs >= q - 1e-12)[1])]]
 }
 
-# TPDc of a species set (equal weights) -> quantile cells, named "<space> <quant>"
 tpd_realm_hdr <- function(species, sp_cells, quants) {
   x <- sp_cells[species]
   p <- unlist(lapply(x, `[[`, "p"), use.names = FALSE)
 
-  out <- list()
-  for (space in c("c4", "c2")) {
-    agg <- rowsum(p, unlist(lapply(x, `[[`, space), use.names = FALSE), reorder = FALSE)
-    for (qn in names(quants)) {
-      out[[paste(space, qn)]] <- tpd_hdr_cells(agg[, 1], as.integer(rownames(agg)), quants[[qn]])
-    }
-  }
-  out
+  agg <- rowsum(p, unlist(lapply(x, `[[`, "c4"), use.names = FALSE), reorder = FALSE)
+  out <- lapply(quants, function(q) tpd_hdr_cells(agg[, 1], as.integer(rownames(agg)), q))
+  setNames(out, paste("c4", names(quants)))
 }
 
-# Core (% of the union) from one tpd_realm_hdr() output per realm
 tpd_core_pct <- function(hdr_list) {
   keys <- names(hdr_list[[1]])
   vapply(keys, function(k) {
@@ -578,11 +433,6 @@ tpd_core_pct <- function(hdr_list) {
   }, numeric(1))
 }
 
-# Null model in the global pool of the use (as the overlap null model): the
-# species TPDs are permuted among the species used worldwide for the use, the
-# species x realm table of the use being fixed. Richness of each realm and the
-# number of species shared by any set of realms are kept.
-# used: one list per use, each a named list (realm) of used species
 null_core_tpd <- function(used, sp_cells, quants, n_reps = N_REPS, seed = SEED) {
   purrr::imap(used, function(sp_r, u) {
     pool <- unique(unlist(sp_r, use.names = FALSE))
@@ -595,9 +445,8 @@ null_core_tpd <- function(used, sp_cells, quants, n_reps = N_REPS, seed = SEED) 
   })
 }
 
-# --- PC score distributions (scripts 07 and 09) -------------------------------
+# --- PC score distributions ---------------------------------------------------
 
-# Ridges of the realms (filled) and of the world (dashed), one panel per axis x use
 plot_ridges <- function(scores_realm, scores_world, axes, usages, base_size = 12,
                         ridge_linewidth = 0.5, world_linewidth = 0.5, world_y_offset = 0.5) {
   realm_levels <- c("World", REALMS)
@@ -638,9 +487,6 @@ plot_ridges <- function(scores_realm, scores_world, axes, usages, base_size = 12
     )
 }
 
-# Ridges of one use (rows = axes), x limits of the morphospace, vertical line on 0
-# and a small triangle at the right end of the ridges whose mean differs from the
-# null model (mean_flags: Usage, Realm, Axis, tri_shape)
 plot_core_ridges <- function(scores_realm, scores_world, usage, axes, lims, mean_flags,
                              style, base_size = TEXT_PT) {
   p <- plot_ridges(
@@ -654,8 +500,6 @@ plot_core_ridges <- function(scores_realm, scores_world, usage, axes, lims, mean
     scale_x_continuous(expand = expansion(0)) +
     coord_cartesian(xlim = lims$xlim, clip = "off")
 
-  # Right end of each ridge as drawn (first ridge layer = realms; realm read from
-  # its fill), ignoring the thin tails below 5% of the ridge height
   built     <- ggplot_build(p)
   i_rdg     <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomDensityRidges"), logical(1)))[1]
   ridge_end <- built$data[[i_rdg]] %>%
@@ -684,45 +528,8 @@ plot_core_ridges <- function(scores_realm, scores_world, usage, axes, lims, mean
     scale_shape_identity()
 }
 
-# Mean PC score of each realm with its 95% CI, one row per axis (extra figure)
-plot_mean_scores <- function(axes, plot_df, world_means, direction_df) {
-  purrr::map(axes, function(ax) {
-    first <- ax == axes[1]
-    last  <- ax == axes[length(axes)]
+# --- Fig. 1 -------------------------------------------------------------------
 
-    p <- ggplot(plot_df %>% filter(Axis == ax), aes(x = mean, y = Realm, colour = Realm)) +
-      geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.3) +
-      geom_vline(data = world_means %>% filter(Axis == ax), aes(xintercept = world_mean),
-                 linetype = "dashed", colour = "grey40", linewidth = 0.5) +
-      geom_linerange(aes(xmin = ci_low, xmax = ci_high), linewidth = 0.7) +
-      geom_point(aes(fill = point_fill), shape = 21, size = 2.2, stroke = 0.8) +
-      geom_point(data = direction_df %>% filter(Axis == ax), aes(shape = tri_shape),
-                 position = position_nudge(y = 0.32), size = 1.6, fill = "black", colour = "black",
-                 show.legend = FALSE) +
-      scale_shape_identity() +
-      facet_grid(Axis ~ Usage, scales = "fixed") +
-      scale_colour_manual(values = REALM_PALETTE, drop = FALSE) +
-      scale_fill_manual(values = REALM_PALETTE, na.value = "white", drop = FALSE, guide = "none") +
-      labs(x = if (last) "Mean PC score (95% CI)" else NULL, y = NULL) +
-      theme_minimal(base_size = 12) +
-      theme(legend.position = "none", panel.grid.minor = element_blank(),
-            strip.text = element_text(face = "bold"), panel.spacing = unit(0.9, "lines"))
-
-    if (!first) p <- p + theme(strip.text.x = element_blank())
-    if (!last)  p <- p + theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
-    p
-  }) %>%
-    patchwork::wrap_plots(ncol = 1) +
-    patchwork::plot_annotation(
-      caption = "Filled point = different from the null model (P > 0.975 or P < 0.025); ▲ higher / ▼ lower than expected.",
-      theme   = theme(plot.caption = element_text(size = 9, colour = "grey40", hjust = 0))
-    )
-}
-
-# --- Fig. 1 (script 04) -------------------------------------------------------
-
-# Bars of one realm: MRic (% of the global morphospace of the use, grey) and its
-# unique part (MUn, realm colour)
 plot_realm_bars <- function(df, realm, y_max, col_shared = "grey88", bar_width = 0.6) {
   df_r     <- df %>% filter(Realm == realm)
   col_r    <- REALM_PALETTE[[realm]]
@@ -760,14 +567,12 @@ plot_realm_bars <- function(df, realm, y_max, col_shared = "grey88", bar_width =
     )
 }
 
-# Panel title row (bold, left-aligned)
 panel_title <- function(txt) {
   wrap_elements(full = grid::textGrob(
     txt, x = 0, hjust = 0, gp = grid::gpar(fontsize = TITLE_PT, fontface = "bold")
   ))
 }
 
-# SES per realm x use (lollipops). Filled symbol = P > 0.975 or P < 0.025.
 plot_ses <- function(df, shape = 21, col_stem = "grey75") {
   realm_lv   <- rev(REALMS)
   palette_dk <- setNames(grDevices::rgb(t(grDevices::col2rgb(REALM_PALETTE) * 0.7), maxColorValue = 255),
@@ -799,7 +604,7 @@ plot_ses <- function(df, shape = 21, col_stem = "grey75") {
     )
 }
 
-# --- Families (scripts 10 and 12) ---------------------------------------------
+# --- Families -----------------------------------------------------------------
 
 top_families_by_realm <- function(df, min_sp = 10, min_pct = 3) {
   df %>%
@@ -818,39 +623,6 @@ top_families_by_realm <- function(df, min_sp = 10, min_pct = 3) {
     filter(n_sp >= min_sp, pct_sp > min_pct) %>%
     arrange(rank, Family, .by_group = TRUE) %>%
     ungroup()
-}
-
-endemic_families_by_realm <- function(df, total_label = "All realms") {
-  fam_realm <- df %>%
-    filter(!is.na(Family), Family != "") %>%
-    distinct(Family, Realm = as.character(Realm)) %>%
-    add_count(Family, name = "n_realms") %>%
-    mutate(endemic = n_realms == 1)
-
-  by_realm <- fam_realm %>%
-    group_by(Realm) %>%
-    summarise(n_families = dplyr::n(), n_endemic = sum(endemic), .groups = "drop")
-
-  total <- fam_realm %>%
-    distinct(Family, endemic) %>%
-    summarise(Realm = total_label, n_families = dplyr::n(), n_endemic = sum(endemic))
-
-  bind_rows(by_realm, total) %>%
-    mutate(pct_endemic = 100 * n_endemic / n_families,
-           Realm       = factor(Realm, levels = c(REALMS, total_label))) %>%
-    arrange(Realm)
-}
-
-# Null: n_draw species drawn among all species (used or not)
-null_endemic_families <- function(df, n_draw, n_reps = N_REPS, seed = SEED) {
-  df           <- df %>% filter(!is.na(Family), Family != "")
-  species_pool <- unique(df$Species)
-
-  set.seed(seed)
-  purrr::map_dfr(seq_len(n_reps), function(b) {
-    sp_b <- sample(species_pool, n_draw)
-    endemic_families_by_realm(df %>% filter(Species %in% sp_b)) %>% mutate(rep = b)
-  })
 }
 
 fetch_phylopic_cache <- function(manifest, cache_file) {
@@ -880,8 +652,6 @@ silhouette_grob <- function(img, flip = FALSE, col = "grey15", just = "centre") 
   grid::grobTree(grid::gTree(children = grid::gList(pic), vp = fit_vp))
 }
 
-# x and y in mm (header above y = 0, row i centred at y = -pad - (i - 0.5) * row_h),
-# so that every panel shares the same bar scale and row height
 realm_family_rows <- function(df_r, x_max, pos) {
   df_r %>%
     arrange(rank, Family) %>%
@@ -889,14 +659,12 @@ realm_family_rows <- function(df_r, x_max, pos) {
       y       = -pos$pad - (row_number() - 0.5) * pos$row_h,
       bar_end = pos$bar_x + pos$bar_max * pct_sp / x_max,
       val_lab = sprintf("%.1f%% (%d sp.)", pct_sp, n_sp),
-      # value written inside the bar when it fits, on its right otherwise
       inside  = bar_end - pos$bar_x >= pos$value_w + 2 * pos$value_gap,
       val_x   = if_else(inside, bar_end - pos$value_gap, bar_end + pos$value_gap),
       row_end = if_else(inside, bar_end, val_x + pos$value_w)
     )
 }
 
-# Panel extent in mm: as wide as its longest row, as high as its number of families
 realm_family_panel_size <- function(df_r, x_max, pos) {
   rows <- realm_family_rows(df_r, x_max, pos)
   tibble(panel_w = max(rows$row_end) + pos$pad,
@@ -944,11 +712,10 @@ plot_realm_family_bars <- function(df_r, realm, sil_grobs, x_max, pos) {
     theme_void()
 }
 
-# --- Maps (scripts 04 and 10) -------------------------------------------------
+# --- Maps ---------------------------------------------------------------------
 
 MAP_CRS <- "+proj=robin +lon_0=0 +datum=WGS84 +units=m +no_defs"
 
-# Realm polygons (unions of drainage basins), land and coastlines in Robinson
 map_layers <- function() {
   list(
     realms = readRDS("dataPrepared/realms_dissolved.rds") %>%
@@ -964,7 +731,6 @@ map_layers <- function() {
   )
 }
 
-# Map extent (projected) from longitudes at the equator and latitudes on the meridian
 map_extent <- function(lon, lat) {
   xy <- st_sfc(st_point(c(lon[1], 0)), st_point(c(lon[2], 0)),
                st_point(c(0, lat[1])), st_point(c(0, lat[2])), crs = 4326) %>%
@@ -975,12 +741,10 @@ map_extent <- function(lon, lat) {
 
 # --- Layout and saving --------------------------------------------------------
 
-# Fixed (non-panel) extent of a patchwork at a given size, used to size panels 1:1
 measure_fixed_extent <- function(plot, width_mm, height_mm = width_mm) {
   grDevices::pdf(NULL, width = width_mm / 25.4, height = height_mm / 25.4)
   on.exit(grDevices::dev.off(), add = TRUE)
 
-  # "null" units (free panels) convert to 0: only fixed sizes are summed
   gt <- patchwork::patchworkGrob(plot)
   list(
     width_mm  = sum(grid::convertWidth(gt$widths, "mm", valueOnly = TRUE)),
@@ -988,7 +752,6 @@ measure_fixed_extent <- function(plot, width_mm, height_mm = width_mm) {
   )
 }
 
-# Saves a figure as PDF (vector, fonts embedded) and PNG (600 dpi)
 save_figure <- function(plot, name, width_mm, height_mm, dir = "figures") {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   ggsave(file.path(dir, paste0(name, ".pdf")), plot, width = width_mm, height = height_mm,
@@ -997,7 +760,7 @@ save_figure <- function(plot, name, width_mm, height_mm, dir = "figures") {
          units = "mm", dpi = 600, bg = "white")
 }
 
-# --- Tables (script 02) -------------------------------------------------------
+# --- Tables -------------------------------------------------------------------
 
 to_wide <- function(df, value_col) {
   df %>%

@@ -1,8 +1,5 @@
 # --- 04_Map_Richness ----------------------------------------------------------
 
-# Fig. 1: morphological richness and uniqueness of the species used in each
-# realm (map with one bar panel per realm), and their SES (script 03).
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -10,13 +7,13 @@ source("scripts/000_Function.R")
 
 # --- Data ---------------------------------------------------------------------
 
-richness_uniqueness <- readRDS("output/richness_uniqueness.rds") %>%   # 03
+richness_uniqueness <- readRDS("output/richness_uniqueness.rds") %>%
   filter(Usage %in% USAGES) %>%
   mutate(Realm = as.character(Realm), Usage = as.character(Usage))
 
 layers <- map_layers()
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
 TITLE_ROW_MM <- 5
 SES_H_MM     <- 32
@@ -25,7 +22,6 @@ TITLE_A <- "A  Morphological richness and uniqueness of the freshwater fish used
 TITLE_B <- "B  Morphological richness of the freshwater fish used in each realm"
 TITLE_C <- "C  Morphological uniqueness of the freshwater fish used in each realm"
 
-# Anchor of each realm on the map and slot of its bar panel (3 above, 3 below)
 anchors <- tribble(
   ~Realm,        ~lon,  ~lat, ~row,     ~slot,
   "Nearctic",    -100,    45, "top",        1,
@@ -66,7 +62,7 @@ anchors <- anchors %>%
 
 # --- Figure -------------------------------------------------------------------
 
-## --- (a) Map with one bar panel per realm ------------------------------------
+## --- Map ---------------------------------------------------------------------
 
 bar_df <- richness_uniqueness %>%
   mutate(x_use = match(Usage, USAGES))
@@ -98,15 +94,14 @@ for (i in seq_len(nrow(anchors))) {
     )
 }
 
-## --- (b) SES -----------------------------------------------------------------
+## --- SES ---------------------------------------------------------------------
 
-# MRic = squares, MUn = circles
 p_ses_glob <- plot_ses(richness_uniqueness %>% transmute(Realm, Usage, SES = SES_glob, P = Pval_glob),
                        shape = 22)
 p_ses_uni  <- plot_ses(richness_uniqueness %>% transmute(Realm, Usage, SES = SES_uni, P = Pval_uni),
                        shape = 21)
 
-## --- (c) Composite -----------------------------------------------------------
+## --- Composite ---------------------------------------------------------------
 
 map_h_mm  <- FIG_WIDTH_MM * diff(y_lim) / diff(x_lim)
 heights   <- c(TITLE_ROW_MM, map_h_mm, TITLE_ROW_MM, SES_H_MM, TITLE_ROW_MM, SES_H_MM)

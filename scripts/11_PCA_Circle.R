@@ -1,8 +1,5 @@
 # --- 11_PCA_Circle ------------------------------------------------------------
 
-# Fig. S2: correlation circles of the trait PCA (PC1-PC2 and PC3-PC4). PC1 is
-# sign-reversed so that species with high PC1 scores have a large body size.
-
 # --- Packages + functions -----------------------------------------------------
 
 source("scripts/000_Library.R")
@@ -12,9 +9,8 @@ source("scripts/000_Function.R")
 
 pca_trait <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))
 
-## --- (a) Parameters ----------------------------------------------------------
+## --- Parameters --------------------------------------------------------------
 
-# Trait names from FISHMORPH (Brosse et al. 2021); body mass is not a FISHMORPH trait
 TRAIT_LABELS <- c(
   svl = "Maximum body length",
   bm  = "Maximum body mass",
@@ -29,7 +25,6 @@ TRAIT_LABELS <- c(
   cs  = "Caudal peduncle throttling"
 )
 
-# Sequential, monotonic in luminance (colour-blind and greyscale safe)
 CONTRIB_LOW  <- "#BDBDBD"
 CONTRIB_HIGH <- "#046865"
 
@@ -44,10 +39,8 @@ loadings <- unclass(pca_trait$pca_object$loadings)
 sdev     <- pca_trait$pca_object$sdev
 pct_var  <- 100 * sdev^2 / sum(sdev^2)
 
-# Scaled traits: correlation = loading x sd of the component
 cor_mat <- sweep(loadings, 2, sdev, "*")
 
-# Contribution (%) of each trait to a plane: squared loadings weighted by the eigenvalues
 contrib_plane <- function(ax) {
   eig <- sdev[ax]^2
   100 * colSums(t(loadings[, ax]^2) * eig) / sum(eig)
@@ -65,8 +58,6 @@ plot_circle <- function(ax) {
   df <- tibble(trait = rownames(cor_mat), label = TRAIT_LABELS[trait],
                x = cor_mat[, ax[1]], y = cor_mat[, ax[2]], contrib = contrib_plane(ax))
 
-  # Labels anchored on the arrow tips and pushed outwards; empty labels along
-  # the arrows keep the labels off them
   labels_df <- bind_rows(
     df %>% mutate(r = sqrt(x^2 + y^2), nx = 0.12 * x / r, ny = 0.12 * y / r) %>% select(x, y, label, nx, ny),
     df %>% tidyr::expand_grid(f = seq(0, 0.95, by = 0.05)) %>% transmute(x = x * f, y = y * f, label = "", nx = 0, ny = 0)
