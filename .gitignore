@@ -3,13 +3,17 @@
 .Rhistory
 .RData
 .Ruserdata
+Rplots.pdf
 
-# Recreated by scripts/00a_Data.R
-dataPrepared/GloBasinFish_clean.rds
+# renv: project library and cache (renv.lock is versioned)
+renv/library/
+renv/local/
+renv/staging/
 
-# Outputs are recreated by the pipeline, except the cached null models
+# Created by scripts/01_Data.R
+dataPrepared/species_realm.rds
+
+# Outputs are recreated by the pipeline, except the long null models
 output/*
-!output/SES_FRed_B999.rds
-!output/overlap_ses_pairwise_B999.rds
-!output/morphospace_core_null_B999.rds
-!output/core_tpd_null_global_B999.rds
+!output/null_core_tpd_B999.rds
+!output/null_FRed_B999.rds

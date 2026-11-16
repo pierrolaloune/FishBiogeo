@@ -1,29 +1,25 @@
 # --- 000_Library --------------------------------------------------------------
 
+# Installs the missing packages from CRAN, then loads them. The exact versions
+# used for the analyses are recorded in renv.lock (see README).
+
 # --- Packages -----------------------------------------------------------------
 
 required_packages <- c(
-  "tidyverse",
-  "patchwork",
-  "cowplot",
-  "ggridges",
-  "ggrepel",
-  "paletteer",
-  "funspace",
-  "ape",
-  "moments",
-  "mvtnorm",
-  "future",
+  "tidyverse",          # data handling and figures
+  "patchwork",          # figure layout
+  "ggridges",           # PC score distributions (Fig. 3B)
+  "ggrepel",            # labels of the correlation circles (fig. S2)
+  "funspace",           # density contours (Fig. 3A)
+  "Matrix",             # sparse matrices (overlap null model)
+  "future",             # parallel null models
   "furrr",
-  "sf",
-  "rnaturalearth",
+  "sf",                 # maps and morphospace polygons
+  "rnaturalearth",      # land and coastlines (Fig. 1, Fig. 4)
   "rnaturalearthdata",
-  "rphylopic",
+  "rphylopic",          # family silhouettes (Fig. 4)
   "grImport2",
-  "missForest",
-  "patchwork",
-  "mgcv",
-  "officer",
+  "officer",            # Word tables
   "flextable"
 )
 
