@@ -16,7 +16,7 @@ core_tpd      <- readRDS("output/core_tpd.rds")
 
 FIGURES <- tribble(
   ~pc_set,   ~PCs,       ~name,
-  "PC1PC2",  c(1, 2),    "Fig3",
+  "PC1PC2",  c(1, 2),    "Fig2",
   "PC3PC4",  c(3, 4),    "FigS1"
 )
 

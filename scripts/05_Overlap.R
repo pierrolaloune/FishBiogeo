@@ -33,6 +33,10 @@ EDGE_CURVATURE_CUSTOM <- tribble(
   "Australasia", "Palearctic",  0.4
 )
 
+EDGE_WIDTH_RANGE <- c(0.2, 3)
+EDGE_LEGEND_COL  <- "grey50"
+EDGE_KEY_MM      <- 8
+
 NODE_SIZE_MAX <- 18
 NODE_STROKE   <- 0.8
 LABEL_GAP_MM  <- 0.6
@@ -110,23 +114,30 @@ net_layout <- list(
   coord_fixed(xlim = NET_XLIM, ylim = NET_YLIM, clip = "off"),
   theme_void(base_size = TEXT_PT),
   theme(
-    legend.position = "none",
-    strip.text      = element_text(size = TITLE_PT, face = "bold", hjust = 0, margin = margin(b = 1, unit = "mm")),
-    panel.spacing   = unit(SPACING_MM, "mm"),
-    plot.margin     = margin(MARGIN_MM, MARGIN_MM, MARGIN_MM, MARGIN_MM, unit = "mm")
+    legend.position   = "bottom",
+    legend.title      = element_text(size = TEXT_PT, face = "bold", colour = "grey20"),
+    legend.text       = element_text(size = TEXT_PT, colour = "grey20"),
+    legend.key.width  = unit(EDGE_KEY_MM, "mm"),
+    legend.margin     = margin(t = 1, unit = "mm"),
+    strip.text        = element_text(size = TITLE_PT, face = "bold", hjust = 0, margin = margin(b = 1, unit = "mm")),
+    panel.spacing     = unit(SPACING_MM, "mm"),
+    plot.margin       = margin(MARGIN_MM, MARGIN_MM, MARGIN_MM, MARGIN_MM, unit = "mm")
   )
 )
 
-grDevices::pdf(NULL, width = FIG_WIDTH_MM / 25.4, height = FIG_WIDTH_MM / 25.4)
-net_gt <- ggplotGrob(
-  ggplot(tibble(x = 0, y = 0, Usage = factor(USAGES, levels = USAGES)), aes(x, y)) + geom_blank() + net_layout
-)
-net_fixed_w <- sum(grid::convertWidth(net_gt$widths, "mm", valueOnly = TRUE))
-net_fixed_h <- sum(grid::convertHeight(net_gt$heights, "mm", valueOnly = TRUE))
-grDevices::dev.off()
+fixed_extent_mm <- function(plot) {
+  grDevices::pdf(NULL, width = FIG_WIDTH_MM / 25.4, height = FIG_WIDTH_MM / 25.4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  gt <- ggplotGrob(plot)
+  c(width  = sum(grid::convertWidth(gt$widths, "mm", valueOnly = TRUE)),
+    height = sum(grid::convertHeight(gt$heights, "mm", valueOnly = TRUE)))
+}
 
-mm_per_unit   <- (FIG_WIDTH_MM - net_fixed_w) / (2 * diff(NET_XLIM))
-NET_HEIGHT_MM <- net_fixed_h + 2 * diff(NET_YLIM) * mm_per_unit
+net_fixed_w <- fixed_extent_mm(
+  ggplot(tibble(x = 0, y = 0, Usage = factor(USAGES, levels = USAGES)), aes(x, y)) + geom_blank() + net_layout
+)[["width"]]
+
+mm_per_unit <- (FIG_WIDTH_MM - net_fixed_w) / (2 * diff(NET_XLIM))
 
 net_nodes <- tidyr::crossing(NET_NODES, Usage = factor(USAGES, levels = USAGES)) %>%
   left_join(node_pct %>% mutate(Usage = factor(Usage, levels = USAGES)), by = c("Realm", "Usage")) %>%
@@ -149,17 +160,25 @@ fig_network <- ggplot() +
             size = CELL_PT / .pt, fontface = "bold") +
   geom_text(data = net_nodes, aes(x = lab_x, y = lab_y, label = Realm, hjust = hjust, vjust = vjust),
             size = TEXT_PT / .pt, colour = "grey20", fontface = "bold") +
-  scale_colour_manual(values = SIG_PALETTE, drop = FALSE) +
-  scale_linewidth_continuous(range = c(0.2, 3)) +
+  scale_colour_manual(values = SIG_PALETTE, drop = FALSE, guide = "none") +
+  scale_linewidth_continuous(
+    name   = "Overlap",
+    range  = EDGE_WIDTH_RANGE,
+    breaks = scales::breaks_pretty(n = 4),
+    labels = scales::label_percent(accuracy = 1),
+    guide  = guide_legend(override.aes = list(colour = EDGE_LEGEND_COL))
+  ) +
   scale_size_identity() +
-  scale_fill_manual(values = REALM_PALETTE) +
+  scale_fill_manual(values = REALM_PALETTE, guide = "none") +
   net_layout
+
+NET_HEIGHT_MM <- fixed_extent_mm(fig_network)[["height"]] + 2 * diff(NET_YLIM) * mm_per_unit
 
 # --- Save ---------------------------------------------------------------------
 
 write_csv(table_overlap, "output/Table_overlap.csv", na = "")
 
-save_figure(fig_network, "Fig2", FIG_WIDTH_MM, NET_HEIGHT_MM)
+save_figure(fig_network, "Fig3", FIG_WIDTH_MM, NET_HEIGHT_MM)
 
 # --- Session ------------------------------------------------------------------
 
