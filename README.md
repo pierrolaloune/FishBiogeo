@@ -32,9 +32,9 @@ Script 01 builds the data set (`dataPrepared/species_realm.rds`) read by most of
 01_Data ─┬─ 03_Richness_Uniqueness ── 04_Map_Richness      Fig. 1
          ├─ 05_Overlap                                     Fig. 3
          ├─ 06_Contours ─┐
-         ├─ 07_PC_Scores ├─ 09_Core                        Fig. 2, fig. S1
+         ├─ 07_PC_Scores ├─ 09_Core                        Fig. 4, fig. S1
          ├─ 08_Core_TPD ─┘
-         ├─ 10_Families_Realm                              Fig. 4
+         ├─ 10_Families_Realm                              Fig. 2
          └─ 12_Family_Table                                fig. S3
 
 02_Data_Tables                                             Data tables
@@ -48,11 +48,11 @@ Script 01 builds the data set (`dataPrepared/species_realm.rds`) read by most of
 | `03_Richness_Uniqueness.R` | Morphological richness and uniqueness, null models | Fig. 1 values |
 | `04_Map_Richness.R` | Map of richness and uniqueness | Fig. 1 |
 | `05_Overlap.R` | Overlap between realms, null model | Fig. 3 |
-| `06_Contours.R` | Density contours per realm and use | Fig. 2 input |
-| `07_PC_Scores.R` | Mean PC scores, null model and *t*-test | Fig. 2 input |
-| `08_Core_TPD.R` | Common core in 4D, null model | Fig. 2 input |
-| `09_Core.R` | Common core and PC score distributions | Fig. 2, fig. S1 |
-| `10_Families_Realm.R` | Main and endemic families per realm | Fig. 4 |
+| `06_Contours.R` | Density contours per realm and use | Fig. 4 input |
+| `07_PC_Scores.R` | Mean PC scores, null model and *t*-test | Fig. 4 input |
+| `08_Core_TPD.R` | Common core in 4D, null model | Fig. 4 input |
+| `09_Core.R` | Common core and PC score distributions | Fig. 4, fig. S1 |
+| `10_Families_Realm.R` | Main and endemic families per realm | Fig. 2 |
 | `11_PCA_Circle.R` | Correlation circles of the trait PCA | fig. S2 |
 | `12_Family_Table.R` | Main families per realm and use | fig. S3 |
 
