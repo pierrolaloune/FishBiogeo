@@ -128,7 +128,7 @@ for (i in seq_len(nrow(panel_pos))) {
 
 write_csv(phylopic_credits, "output/phylopic_credits.csv")
 
-save_figure(fig, "Fig4", FIG_WIDTH_MM, content_h_mm + 2 * MARGIN_MM)
+save_figure(fig, "Fig2", FIG_WIDTH_MM, content_h_mm + 2 * MARGIN_MM)
 
 # --- Session ------------------------------------------------------------------
 
