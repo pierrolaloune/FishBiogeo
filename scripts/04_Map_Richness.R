@@ -18,9 +18,9 @@ layers <- map_layers()
 TITLE_ROW_MM <- 5
 SES_H_MM     <- 32
 
-TITLE_A <- "A  Morphological richness and uniqueness of the freshwater fish used in each realm"
-TITLE_B <- "B  Morphological richness of the freshwater fish used in each realm"
-TITLE_C <- "C  Morphological uniqueness of the freshwater fish used in each realm"
+TITLE_A <- "A  Morphological richness and uniqueness"
+TITLE_B <- "B  Morphological richness"
+TITLE_C <- "C  Morphological uniqueness"
 
 anchors <- tribble(
   ~Realm,        ~lon,  ~lat, ~row,     ~slot,
