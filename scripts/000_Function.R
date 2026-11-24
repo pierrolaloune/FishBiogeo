@@ -400,8 +400,10 @@ plot_realm_legend <- function(core_style, text_pt = TEXT_PT, line_len = 0.5,
 
 core_stats_label <- function(pct, ses, p) {
   ses_txt <- ifelse(is.finite(ses), sprintf("%.1f", ses), "n.a.")
-  p_txt   <- ifelse(p < 0.001, "P < 0.001", paste("P =", fmt_p(p)))
-  sprintf("Core 4D = %.2f%%\nSES = %s   %s", pct, ses_txt, p_txt)
+  p_txt   <- ifelse(p < 0.001, "italic(P) < 0.001", sprintf("italic(P) == '%s'", fmt_p(p)))
+  purrr::pmap(list(pct, ses_txt, p_txt), function(a, s, pt) {
+    c(sprintf("'Core 4D = %.2f%%'", a), sprintf("'SES = %s   '*%s", s, pt))
+  })
 }
 
 # --- TPD core -----------------------------------------------------------------

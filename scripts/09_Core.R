@@ -105,9 +105,11 @@ core_analysis <- function(pc_set, PCs, name) {
 
   panels_a <- purrr::imap(USAGES, function(u, i) {
     plot_morphospace_core(core_obj, u, lims, CORE_STYLE) +
-      annotate("text", x = lims$xlim[1] + 0.03 * diff(lims$xlim), y = lims$ylim[2],
-               label = core_4d_labels[[u]], hjust = 0, vjust = 1, size = TICK_PT / .pt,
-               lineheight = 1, colour = "grey20") +
+      annotation_custom(grid::textGrob(
+        parse(text = core_4d_labels[[u]]),
+        x = unit(0.03, "npc"), y = unit(1, "npc") - unit(0:1, "lines"), hjust = 0, vjust = 1,
+        gp = grid::gpar(fontsize = TICK_PT, lineheight = 1, col = "grey20")
+      )) +
       labs(title = u, x = axes[1], y = if (i == 1) axes[2] else NULL) +
       theme_morpho
   })
