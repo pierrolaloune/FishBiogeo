@@ -20,44 +20,77 @@ required_packages <- c(
   "flextable"
 )
 
-# --- Installation -------------------------------------------------------------
+# --- Reference environment ----------------------------------------------------
+
+# The reference R and package versions are those of renv.lock. The project library is
+# activated by .Rprofile (renv); install it once with renv::restore().
+# A version difference only gives a warning, unless options(fishbiogeo.strict = TRUE)
+# (or the environment variable FISHBIOGEO_STRICT=TRUE, used by 000_Run_All.R),
+# in which case it stops the script.
+
+env_problem <- function(...) {
+  msg <- paste0(...)
+  strict <- getOption("fishbiogeo.strict", as.logical(Sys.getenv("FISHBIOGEO_STRICT", "FALSE")))
+  if (isTRUE(strict)) stop(msg, call. = FALSE)
+  warning(msg, call. = FALSE, immediate. = TRUE)
+}
+
+lock <- if (file.exists("renv.lock") && requireNamespace("jsonlite", quietly = TRUE)) {
+  jsonlite::read_json("renv.lock")
+}
+
+if (is.null(lock)) {
+  env_problem("renv.lock could not be read: R and package versions are not checked.")
+} else {
+  if (!identical(as.character(getRversion()), lock$R$Version)) {
+    env_problem("R ", getRversion(), " is used, but renv.lock was built with R ", lock$R$Version,
+                ". Results may differ.")
+  }
+  if (!nzchar(Sys.getenv("RENV_PROJECT"))) {
+    env_problem("The renv project library is not active (see README): packages come from ",
+                .libPaths()[1], ".")
+  }
+}
+
+# --- Missing packages ---------------------------------------------------------
 
 missing_packages <- required_packages[
   !vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)
 ]
 
 if (length(missing_packages) > 0L) {
-  message("Installing: ", paste(missing_packages, collapse = ", "))
-  tryCatch(
-    install.packages(
-      missing_packages,
-      repos        = "https://cloud.r-project.org",
-      type         = if (.Platform$OS.type == "windows") "binary" else getOption("pkgType"),
-      dependencies = TRUE
-    ),
-    error = function(e) message("Installation failed: ", conditionMessage(e))
-  )
+  stop("Missing packages: ", paste(missing_packages, collapse = ", "),
+       ".\nInstall the versions of renv.lock with renv::restore() (see README).", call. = FALSE)
+}
+
+# --- Package versions ---------------------------------------------------------
+
+if (!is.null(lock)) {
+  deps <- tools::package_dependencies(required_packages, db = installed.packages(), recursive = TRUE)
+  pkgs_check <- intersect(names(lock$Packages), unique(c(required_packages, unlist(deps))))
+  version_diff <- Filter(Negate(is.null), lapply(pkgs_check, function(p) {
+    locked    <- lock$Packages[[p]]$Version
+    installed <- tryCatch(packageVersion(p), error = function(e) NULL)
+    if (is.null(installed) || installed != package_version(locked)) {
+      paste0(p, " ", if (is.null(installed)) "absent" else as.character(installed), " (lock: ", locked, ")")
+    }
+  }))
+  if (length(version_diff) > 0L) {
+    env_problem(length(version_diff), " package(s) differ from renv.lock: ",
+                paste(unlist(version_diff), collapse = ", "))
+  }
+  rm(deps, pkgs_check, version_diff)
 }
 
 # --- Loading ------------------------------------------------------------------
 
-load_errors <- list()
-
 for (pkg in required_packages) {
-  tryCatch(
-    suppressPackageStartupMessages(library(pkg, character.only = TRUE)),
-    error = function(e) load_errors[[pkg]] <<- conditionMessage(e)
-  )
+  suppressPackageStartupMessages(library(pkg, character.only = TRUE))
 }
 
-if (length(load_errors) > 0L) {
-  warning(
-    "Packages not loaded (scripts using them will fail):\n",
-    paste0("  - ", names(load_errors), ": ", unlist(load_errors), collapse = "\n"),
-    call. = FALSE, immediate. = TRUE
-  )
-}
+rm(pkg, lock, missing_packages, env_problem)
 
 # --- Options ------------------------------------------------------------------
 
+# Planar (GEOS) geometry for all sf operations, as used to build the published maps
 sf_use_s2(FALSE)

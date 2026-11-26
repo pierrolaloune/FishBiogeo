@@ -51,6 +51,8 @@ species_by_realm <- usage_long(species_realm) %>%
   lapply(function(d) lapply(setNames(REALMS, REALMS), function(r) unique(d$Species[d$Realm == r])))
 species_by_realm <- species_by_realm[USAGES]
 
+purrr::iwalk(species_by_realm, check_realms_nonempty)
+
 # --- Share of global morphospace ----------------------------------------------
 
 sp_cells <- species_cells(tpd_trait)
@@ -63,16 +65,22 @@ node_pct <- purrr::imap_dfr(species_by_realm, function(sp_r, u) {
 
 # --- Overlap ------------------------------------------------------------------
 
-future::plan(future::multisession, workers = n_workers())
+# furrr gives each replicate its own L'Ecuyer-CMRG stream (furrr_options(seed)), so results
+# do not depend on the number of workers. The previous plan is restored, even on error.
+old_plan <- future::plan(future::multisession, workers = n_workers())
 
-overlap <- purrr::imap_dfr(species_by_realm, function(sp_r, u) {
-  message("Overlap null model | ", u)
-  null_overlap_one_usage(sp_r, tpd_trait, seed = seed_for(u)) %>% mutate(Usage = u, .before = 1)
-}) %>%
+overlap <- tryCatch(
+  purrr::imap_dfr(species_by_realm, function(sp_r, u) {
+    message("Overlap null model | ", u)
+    null_overlap_one_usage(sp_r, tpd_trait, seed = seed_for(u)) %>% mutate(Usage = u, .before = 1)
+  }),
+  finally = future::plan(old_plan)
+) %>%
   mutate(Usage = factor(Usage, levels = USAGES), Direction = null_direction(Pval)) %>%
   arrange(Usage, Realm_1, Realm_2)
 
-future::plan(future::sequential)
+n_short <- sum(overlap$Nreps < N_REPS, na.rm = TRUE)
+if (n_short > 0L) message(n_short, " realm pairs have fewer than ", N_REPS, " valid null replicates (see Nreps)")
 
 # --- Tables -------------------------------------------------------------------
 
@@ -176,7 +184,7 @@ NET_HEIGHT_MM <- fixed_extent_mm(fig_network)[["height"]] + 2 * diff(NET_YLIM) *
 
 # --- Save ---------------------------------------------------------------------
 
-write_csv(table_overlap, "output/Table_overlap.csv", na = "")
+write_csv(table_overlap, "output/TableS5_overlap.csv", na = "")
 
 save_figure(fig_network, "Fig3", FIG_WIDTH_MM, NET_HEIGHT_MM)
 

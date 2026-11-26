@@ -15,7 +15,7 @@ pca_trait     <- flip_pc1(readRDS("dataPrepared/pca_trait.rds"))
 PC_SETS         <- list(PC1PC2 = c(1, 2), PC3PC4 = c(3, 4))
 N_DIVISIONS     <- 200
 BUILD_THRESHOLD <- 0.999
-QUANT_LEVEL     <- 0.95
+QUANT_LEVEL     <- CORE_QUANT
 
 # --- Contours -----------------------------------------------------------------
 

@@ -14,11 +14,6 @@ species_realm <- read_species_realm()
 TOP_N_USAGE <- 10L
 TOP_N_FIG   <- 3L
 
-EXPERT_EXCLUSIONS <- tribble(
-  ~Realm,       ~Family,
-  "Palearctic", "Gobiidae"
-)
-
 TABLE_FONT <- "Times New Roman"
 TABLE_PT   <- 8
 FIG_H_MM   <- 115
@@ -162,7 +157,7 @@ word_doc <- officer::read_docx() %>%
                                      header = 0.3, footer = 0.3, gutter = 0)
   ))
 
-# --- Fig. S3 ------------------------------------------------------------------
+# --- Fig. S1 ------------------------------------------------------------------
 
 BAR_LO <- -0.32
 BAR_HI <-  0.06
@@ -211,7 +206,7 @@ fig <- ggplot(fig_df) +
 write_csv(table_families_usage, "output/Table_families_by_realm_usage.csv", na = "")
 print(word_doc, target = "output/Table_families_by_realm_usage.docx")
 
-save_figure(fig, "FigS3", FIG_WIDTH_MM, FIG_H_MM)
+save_figure(fig, "FigS1", FIG_WIDTH_MM, FIG_H_MM)
 
 # --- Session ------------------------------------------------------------------
 

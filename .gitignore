@@ -5,14 +5,14 @@
 .Ruserdata
 Rplots.pdf
 
-# renv: project library and cache (renv.lock is versioned)
-renv/library/
-renv/local/
-renv/staging/
+# renv: project library and cache (renv.lock, .Rprofile and renv/activate.R are versioned;
+# renv/.gitignore excludes renv/library/ and the other local folders)
 
 # Created by scripts/01_Data.R
 dataPrepared/species_realm.rds
 
-# Outputs are recreated by the pipeline, except the long null model
+# Outputs are recreated by the pipeline. Versioned: the tables (CSV) and the cached
+# TPD core null model.
 output/*
+!output/*.csv
 !output/null_core_tpd_B999.rds

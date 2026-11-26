@@ -15,6 +15,8 @@ tpd_trait     <- readRDS("dataPrepared/tpd_trait.rds")
 QUANTS    <- c(q90 = 0.90, q95 = 0.95, q99 = 0.99)
 NULL_FILE <- sprintf("output/null_core_tpd_B%d.rds", N_REPS)
 
+stopifnot(CORE_QUANT %in% QUANTS)
+
 ## --- Used species ------------------------------------------------------------
 
 used <- lapply(setNames(USAGES, USAGES), function(u) {
@@ -22,6 +24,8 @@ used <- lapply(setNames(USAGES, USAGES), function(u) {
     species_realm$Species[species_realm$Realm == r & species_realm[[u]] == 1]
   })
 })
+
+purrr::iwalk(used, check_realms_nonempty)
 
 # --- Core ---------------------------------------------------------------------
 
@@ -32,11 +36,41 @@ core_obs <- lapply(used, function(sp_r) tpd_core_pct(lapply(sp_r, tpd_realm_hdr,
 
 # --- Null model ---------------------------------------------------------------
 
-if (!file.exists(NULL_FILE)) {
-  saveRDS(null_core_tpd(used, sp_cells, QUANTS), NULL_FILE)
+# The null model is cached in NULL_FILE together with everything it depends on (key).
+# It is recomputed (about 1 min) whenever the key or the shape of the cached object
+# differs, so a stale cache can never be paired with new observed values.
+null_key <- list(
+  seed    = SEED,
+  n_reps  = N_REPS,
+  quants  = QUANTS,
+  rng     = RNGkind(),
+  used    = used,
+  tpd_md5 = unname(tools::md5sum("dataPrepared/tpd_trait.rds")),
+  code    = lapply(list(null_core_tpd, tpd_realm_hdr, tpd_core_pct, tpd_hdr_cells, seed_for,
+                        tpd_species_cells),
+                   function(f) deparse(utils::removeSource(f)))
+)
+
+null_is_valid <- function(cache) {
+  is.list(cache) && identical(cache$key, null_key) && identical(names(cache$null), USAGES) &&
+    all(vapply(USAGES, function(u) {
+      m <- cache$null[[u]]
+      is.matrix(m) && nrow(m) == N_REPS && identical(colnames(m), names(core_obs[[u]]))
+    }, logical(1)))
 }
 
-core_null <- readRDS(NULL_FILE)
+cache <- if (file.exists(NULL_FILE)) readRDS(NULL_FILE) else NULL
+
+if (!null_is_valid(cache)) {
+  message("Null model cache missing or out of date: recomputing ", NULL_FILE)
+  cache    <- list(key = null_key, null = null_core_tpd(used, sp_cells, QUANTS))
+  tmp_file <- paste0(NULL_FILE, ".tmp")
+  saveRDS(cache, tmp_file)
+  unlink(NULL_FILE)
+  stopifnot(file.rename(tmp_file, NULL_FILE), null_is_valid(readRDS(NULL_FILE)))
+}
+
+core_null <- cache$null
 
 core_tpd <- purrr::map_dfr(USAGES, function(u) {
   purrr::map_dfr(names(core_obs[[u]]), function(k) {
@@ -64,7 +98,7 @@ print(table_core, n = Inf, width = Inf)
 # --- Save ---------------------------------------------------------------------
 
 saveRDS(core_tpd, "output/core_tpd.rds")
-write_csv(table_core, "output/Table_core_thresholds.csv", na = "")
+write_csv(table_core, "output/TableS6_core_thresholds.csv", na = "")
 
 # --- Session ------------------------------------------------------------------
 

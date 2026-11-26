@@ -17,10 +17,10 @@ core_tpd      <- readRDS("output/core_tpd.rds")
 FIGURES <- tribble(
   ~pc_set,   ~PCs,       ~name,
   "PC1PC2",  c(1, 2),    "Fig4",
-  "PC3PC4",  c(3, 4),    "FigS1"
+  "PC3PC4",  c(3, 4),    "FigS3"
 )
 
-CORE_4D_QUANT <- 0.95
+CORE_4D_QUANT <- CORE_QUANT
 
 TITLE_A <- "A  Morphological common core of each human use across biogeographical realms"
 TITLE_B <- "B  Morphological spectra of each human use across biogeographical realms"

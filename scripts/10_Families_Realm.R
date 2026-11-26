@@ -16,11 +16,6 @@ layers            <- map_layers()
 MIN_SP  <- 10
 MIN_PCT <- 3
 
-EXPERT_EXCLUSIONS <- tribble(
-  ~Realm,       ~Family,
-  "Palearctic", "Gobiidae"
-)
-
 SIL_CACHE <- "dataPrepared/phylopic_silhouettes.rds"
 MAP_LON   <- c(-140, 171)
 MAP_LAT   <- c(-57, 82)
