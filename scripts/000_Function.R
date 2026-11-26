@@ -17,6 +17,21 @@ REALM_PALETTE <- c(
 SEED   <- 123L
 N_REPS <- 999L
 
+# R default generators, set explicitly so that a change of default cannot alter the null models
+RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
+
+# Density quantile defining the realm morphospaces and the common core (scripts 06, 08, 09)
+CORE_QUANT <- 0.95
+
+# Families excluded on expert advice (scripts 10 and 12); their species are kept in N
+EXPERT_EXCLUSIONS <- tibble::tribble(
+  ~Realm,       ~Family,
+  "Palearctic", "Gobiidae"
+)
+
+for (d in c("output", "figures")) dir.create(d, showWarnings = FALSE)
+rm(d)
+
 SIG_PALETTE <- c(
   "Higher than random"        = "#D55E00",
   "Not different from random" = "grey80",
@@ -56,6 +71,11 @@ n_workers <- function(reserve = 2L) {
 
 # --- SES and P ----------------------------------------------------------------
 
+# P is the rank of the observed value among the B null values (see perm_stats):
+#   P = (1 + #(null < obs) + #(null == obs) / 2) / (B + 1)
+# P close to 1 means the observed value is above (almost) all null values.
+# Significantly lower than random if P < alpha / 2 (0.025), significantly higher if
+# P > 1 - alpha / 2 (0.975), as defined in the Supplementary Materials.
 null_significant <- function(p, alpha = 0.05) {
   !is.na(p) & (p < alpha / 2 | p > 1 - alpha / 2)
 }
@@ -67,6 +87,12 @@ null_direction <- function(p, alpha = 0.05) {
     p > 0.5                     ~ "Higher than random",
     TRUE                        ~ "Lower than random"
   )
+}
+
+check_realms_nonempty <- function(species_by_realm, what) {
+  empty <- names(species_by_realm)[lengths(species_by_realm) == 0L]
+  if (length(empty) > 0L) stop(what, ": no species in ", paste(empty, collapse = ", "), call. = FALSE)
+  invisible(TRUE)
 }
 
 perm_stats <- function(obs, rand, probs = c(0.025, 0.975)) {
@@ -176,6 +202,10 @@ null_richness_global <- function(u, usage_tbl, realms, sp_cells,
 
 # --- Overlap ------------------------------------------------------------------
 
+# Proportion of shared morphological diversity (Pshared), from the decomposition of the
+# TPD dissimilarity of Carmona et al. (2016) (body of TPD::dissim): 1 - P_non-shared.
+# O is the overlap of the two densities; A, B and C split the dissimilarity into shared
+# and non-shared cells. Returns NA when the two densities are identical (O = 1).
 pair_overlap <- function(a, b) {
   both <- a > 0 & b > 0
   O    <- sum(pmin(a[both], b[both]))
@@ -266,7 +296,11 @@ build_funspace_with_n <- function(pca_sub, usage, PCs, n_divisions = 200, thresh
   fs_obj <- tryCatch(
     funspace(x = pca_sub$pca_object, group.vec = gv, PCs = PCs,
              n_divisions = n_divisions, threshold = threshold),
-    error = function(e) NULL
+    error = function(e) {
+      warning("funspace failed (", usage, ", PCs ", paste(PCs, collapse = "-"), "): ",
+              conditionMessage(e), call. = FALSE)
+      NULL
+    }
   )
 
   list(fs = fs_obj, n_used = n_used)
@@ -627,9 +661,19 @@ top_families_by_realm <- function(df, min_sp = 10, min_pct = 3) {
     ungroup()
 }
 
-fetch_phylopic_cache <- function(manifest, cache_file) {
+# The silhouettes are distributed in cache_file. Downloading missing ones (network) and
+# rewriting this input file only happens with options(fishbiogeo.allow_download = TRUE)
+# (or the environment variable FISHBIOGEO_ALLOW_DOWNLOAD=TRUE, used by 000_Run_All.R).
+fetch_phylopic_cache <- function(manifest, cache_file,
+                                 allow_download = getOption("fishbiogeo.allow_download",
+                                                            as.logical(Sys.getenv("FISHBIOGEO_ALLOW_DOWNLOAD", "FALSE")))) {
   cache    <- if (file.exists(cache_file)) readRDS(cache_file) else list()
   new_uuid <- setdiff(unique(manifest$uuid), names(cache))
+
+  if (length(new_uuid) > 0L && !isTRUE(allow_download)) {
+    stop(length(new_uuid), " PhyloPic silhouette(s) missing from ", cache_file,
+         ". Set options(fishbiogeo.allow_download = TRUE) to download them.", call. = FALSE)
+  }
 
   if (length(new_uuid) > 0L) {
     for (u in new_uuid) cache[[u]] <- rphylopic::get_phylopic(u, format = "vector")

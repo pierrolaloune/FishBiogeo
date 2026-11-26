@@ -133,7 +133,7 @@ print(null_summary)
 # --- Save ---------------------------------------------------------------------
 
 saveRDS(richness_uniqueness, "output/richness_uniqueness.rds")
-write_csv(table_richness_uniqueness, "output/Table_richness_uniqueness.csv", na = "")
+write_csv(table_richness_uniqueness, "output/TableS2_richness_uniqueness.csv", na = "")
 write_csv(unique_species,            "output/unique_species_realm.csv")
 
 # --- Session ------------------------------------------------------------------

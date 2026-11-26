@@ -127,9 +127,9 @@ print(use_realm_n, n = Inf, width = Inf)
 
 dir.create("output", showWarnings = FALSE)
 
-write_csv(realm_summary,     "output/Table_realm_summary.csv")
-write_csv(exclusion_reasons, "output/Table_data_exclusion_reasons.csv")
-write_csv(use_realm_n,       "output/Table_data_species_by_realm_usage.csv")
+write_csv(realm_summary,     "output/TableS1_realm_summary.csv")
+write_csv(exclusion_reasons, "output/TableS7a_data_exclusion_reasons.csv")
+write_csv(use_realm_n,       "output/TableS7b_species_by_realm_usage.csv")
 
 # --- Session ------------------------------------------------------------------
 

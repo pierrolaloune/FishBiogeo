@@ -168,7 +168,7 @@ txt_bold <- officer::fp_text(font.family = TABLE_FONT, font.size = 10, bold = TR
 txt_main <- officer::fp_text(font.family = TABLE_FONT, font.size = 10)
 
 shift_caption <- officer::fpar(
-  officer::ftext("Table SX. ", txt_bold),
+  officer::ftext("Table S4. ", txt_bold),
   officer::ftext("Shift of the realm mean PC scores of used species from the centre of the global morphospace. ",
                  txt_bold),
   officer::ftext(paste0(
@@ -193,9 +193,9 @@ shift_doc <- officer::read_docx() %>%
 
 saveRDS(list(realm = scores_realm, world = scores_world), "output/pc_scores_long.rds")
 saveRDS(null_mean, "output/pc_mean_null.rds")
-write_csv(table_mean_null, "output/Table_pc_mean_null.csv", na = "")
-write_csv(table_shift,     "output/Table_pc_realm_shift_ttest.csv", na = "")
-print(shift_doc, target = "output/Table_pc_realm_shift_ttest.docx")
+write_csv(table_mean_null, "output/TableS3_pc_mean_null.csv", na = "")
+write_csv(table_shift,     "output/TableS4_pc_realm_shift_ttest.csv", na = "")
+print(shift_doc, target = "output/TableS4_pc_realm_shift_ttest.docx")
 
 # --- Session ------------------------------------------------------------------
 
