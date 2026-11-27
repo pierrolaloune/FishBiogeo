@@ -1,4 +1,4 @@
-# --- 08_Core_TPD --------------------------------------------------------------
+# --- 09_Core_TPD --------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -36,9 +36,6 @@ core_obs <- lapply(used, function(sp_r) tpd_core_pct(lapply(sp_r, tpd_realm_hdr,
 
 # --- Null model ---------------------------------------------------------------
 
-# The null model is cached in NULL_FILE together with everything it depends on (key).
-# It is recomputed (about 1 min) whenever the key or the shape of the cached object
-# differs, so a stale cache can never be paired with new observed values.
 null_key <- list(
   seed    = SEED,
   n_reps  = N_REPS,
@@ -98,7 +95,7 @@ print(table_core, n = Inf, width = Inf)
 # --- Save ---------------------------------------------------------------------
 
 saveRDS(core_tpd, "output/core_tpd.rds")
-write_csv(table_core, "output/TableS6_core_thresholds.csv", na = "")
+write_csv(table_core, "output/table_S6.csv", na = "")
 
 # --- Session ------------------------------------------------------------------
 

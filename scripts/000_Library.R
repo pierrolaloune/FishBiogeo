@@ -15,18 +15,10 @@ required_packages <- c(
   "rnaturalearth",
   "rnaturalearthdata",
   "rphylopic",
-  "grImport2",
-  "officer",
-  "flextable"
+  "grImport2"
 )
 
 # --- Reference environment ----------------------------------------------------
-
-# The reference R and package versions are those of renv.lock. The project library is
-# activated by .Rprofile (renv); install it once with renv::restore().
-# A version difference only gives a warning, unless options(fishbiogeo.strict = TRUE)
-# (or the environment variable FISHBIOGEO_STRICT=TRUE, used by 000_Run_All.R),
-# in which case it stops the script.
 
 env_problem <- function(...) {
   msg <- paste0(...)
@@ -92,5 +84,4 @@ rm(pkg, lock, missing_packages, env_problem)
 
 # --- Options ------------------------------------------------------------------
 
-# Planar (GEOS) geometry for all sf operations, as used to build the published maps
 sf_use_s2(FALSE)

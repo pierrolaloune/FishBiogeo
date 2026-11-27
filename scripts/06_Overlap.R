@@ -1,4 +1,4 @@
-# --- 05_Overlap ---------------------------------------------------------------
+# --- 06_Overlap ---------------------------------------------------------------
 
 # --- Packages + functions -----------------------------------------------------
 
@@ -65,8 +65,6 @@ node_pct <- purrr::imap_dfr(species_by_realm, function(sp_r, u) {
 
 # --- Overlap ------------------------------------------------------------------
 
-# furrr gives each replicate its own L'Ecuyer-CMRG stream (furrr_options(seed)), so results
-# do not depend on the number of workers. The previous plan is restored, even on error.
 old_plan <- future::plan(future::multisession, workers = n_workers())
 
 overlap <- tryCatch(
@@ -184,7 +182,7 @@ NET_HEIGHT_MM <- fixed_extent_mm(fig_network)[["height"]] + 2 * diff(NET_YLIM) *
 
 # --- Save ---------------------------------------------------------------------
 
-write_csv(table_overlap, "output/TableS5_overlap.csv", na = "")
+write_csv(table_overlap, "output/table_S5.csv", na = "")
 
 save_figure(fig_network, "Fig3", FIG_WIDTH_MM, NET_HEIGHT_MM)
 

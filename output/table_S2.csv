@@ -47,15 +47,3 @@ Game fish,Neotropic,Uni,93,55.5,24.1,16.3 - 32.5,7.53,1.000
 Game fish,Neotropic,Glob,93,29.4,28.5,26.5 - 30.4,0.91,0.820
 Game fish,Palearctic,Uni,92,42.4,24.1,16.3 - 32.2,4.55,1.000
 Game fish,Palearctic,Glob,92,28.2,28.3,26.4 - 30.2,-0.1,0.456
-All uses,Afrotropic,Uni,784,47,24.1,21.4 - 26.8,16.4,1.000
-All uses,Afrotropic,Glob,784,38.6,46.6,45.2 - 48.0,-11.08,0.001
-All uses,Australasia,Uni,118,21.7,12.3,7.8 - 17.7,3.57,0.999
-All uses,Australasia,Glob,118,9.7,9.2,8.6 - 9.7,2.12,0.984
-All uses,Indo-Malay,Uni,491,39.5,17.9,15.1 - 21.0,13.78,1.000
-All uses,Indo-Malay,Glob,491,32.7,32.2,31.0 - 33.4,0.83,0.796
-All uses,Nearctic,Uni,210,25.4,13.7,9.5 - 17.9,5.44,1.000
-All uses,Nearctic,Glob,210,14.4,15.5,14.7 - 16.3,-2.93,0.003
-All uses,Neotropic,Uni,718,53.4,22.4,19.8 - 25.2,21.79,1.000
-All uses,Neotropic,Glob,718,42,43.6,42.0 - 45.0,-2.14,0.025
-All uses,Palearctic,Uni,263,27.5,14.2,10.7 - 18.2,6.73,1.000
-All uses,Palearctic,Glob,263,19.5,19,18.0 - 19.8,1.14,0.877
