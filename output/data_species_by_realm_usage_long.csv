@@ -1,0 +1,43 @@
+Usage,Realm,N_original,N_retained,N_excluded,Pct_of_original_cell
+All species,Afrotropic,3272,1989,1283,60.8
+All species,Australasia,1128,401,727,35.5
+All species,Indo-Malay,3027,1759,1268,58.1
+All species,Nearctic,1136,763,373,67.2
+All species,Neotropic,6172,3615,2557,58.6
+All species,Palearctic,1523,1004,519,65.9
+All species,Global,14953,8921,6032,59.7
+Fisheries,Afrotropic,611,592,19,96.9
+Fisheries,Australasia,106,77,29,72.6
+Fisheries,Indo-Malay,399,383,16,96
+Fisheries,Nearctic,163,120,43,73.6
+Fisheries,Neotropic,517,493,24,95.4
+Fisheries,Palearctic,216,199,17,92.1
+Fisheries,Global,1685,1680,5,99.7
+Aquarium,Afrotropic,638,622,16,97.5
+Aquarium,Australasia,76,51,25,67.1
+Aquarium,Indo-Malay,250,229,21,91.6
+Aquarium,Nearctic,111,65,46,58.6
+Aquarium,Neotropic,583,564,19,96.7
+Aquarium,Palearctic,63,46,17,73
+Aquarium,Global,1503,1501,2,99.9
+Aquaculture,Afrotropic,49,34,15,69.4
+Aquaculture,Australasia,46,20,26,43.5
+Aquaculture,Indo-Malay,103,86,17,83.5
+Aquaculture,Nearctic,61,34,27,55.7
+Aquaculture,Neotropic,83,57,26,68.7
+Aquaculture,Palearctic,99,82,17,82.8
+Aquaculture,Global,235,233,2,99.1
+Game fish,Afrotropic,100,86,14,86
+Game fish,Australasia,57,37,20,64.9
+Game fish,Indo-Malay,73,60,13,82.2
+Game fish,Nearctic,140,114,26,81.4
+Game fish,Neotropic,115,93,22,80.9
+Game fish,Palearctic,112,92,20,82.1
+Game fish,Global,387,386,1,99.7
+All uses,Afrotropic,812,784,28,96.6
+All uses,Australasia,159,118,41,74.2
+All uses,Indo-Malay,521,491,30,94.2
+All uses,Nearctic,274,210,64,76.6
+All uses,Neotropic,758,718,40,94.7
+All uses,Palearctic,297,263,34,88.6
+All uses,Global,2329,2322,7,99.7

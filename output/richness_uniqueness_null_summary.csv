@@ -1,0 +1,5 @@
+Model,n_combos,n_higher,n_lower
+"Glob, global pool",24,1,6
+"Uni, global pool",24,21,0
+"Uni, regional pool",24,0,24
+Uniqueness vs other realms' fauna,24,2,1
