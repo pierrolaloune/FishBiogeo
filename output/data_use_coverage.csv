@@ -1,0 +1,8 @@
+Quantity,Value,Pct_of_original
+Species in the raw database,14953,100
+Species with human-use information available,8958,59.9
+Species without human-use information (counted as unused),5995,40.1
+Species in the final analysis set,8921,59.7
+Species in the analysis set with at least one use,2322,15.5
+Species excluded by the whole cascade,6032,40.3
+Species excluded only for the lack of a realm,0,0

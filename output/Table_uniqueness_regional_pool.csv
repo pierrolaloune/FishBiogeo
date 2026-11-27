@@ -1,0 +1,31 @@
+Usage,Realm,n sp,Observed (%),Null mean (%),Null 95% CI,SES,P
+Fisheries,Afrotropic,592,54.6,60,57.3 - 62.8,-3.78,0.001
+Fisheries,Australasia,77,29.7,47.6,39.4 - 56.1,-4.04,0.001
+Fisheries,Indo-Malay,383,43.2,54,50.4 - 57.5,-5.9,0.001
+Fisheries,Nearctic,120,21.8,36,30.0 - 42.4,-4.36,0.001
+Fisheries,Neotropic,493,55.8,61.4,58.3 - 64.3,-3.61,0.001
+Fisheries,Palearctic,199,31.7,47.4,42.2 - 52.5,-5.91,0.001
+Aquarium,Afrotropic,622,57.5,66.1,63.3 - 68.7,-6.5,0.001
+Aquarium,Australasia,51,33.7,51.8,41.3 - 62.2,-3.35,0.001
+Aquarium,Indo-Malay,229,50.4,56.4,52.0 - 61.0,-2.6,0.009
+Aquarium,Nearctic,65,16.1,38.5,30.1 - 47.6,-5,0.001
+Aquarium,Neotropic,564,61.8,67.2,64.7 - 69.8,-4.32,0.001
+Aquarium,Palearctic,46,26.8,47.9,37.4 - 59.0,-3.72,0.002
+Aquaculture,Afrotropic,34,43.1,76.2,65.4 - 86.6,-6.15,0.001
+Aquaculture,Australasia,20,22.1,75.2,58.6 - 88.0,-6.94,0.001
+Aquaculture,Indo-Malay,86,48.5,78.3,72.0 - 84.5,-9.37,0.001
+Aquaculture,Nearctic,34,32.5,74.2,64.3 - 84.1,-8.25,0.001
+Aquaculture,Neotropic,57,65.9,78,70.0 - 85.1,-3.31,0.002
+Aquaculture,Palearctic,82,38.1,78.5,72.2 - 84.6,-12.96,0.001
+Game fish,Afrotropic,86,48.2,71.7,64.5 - 78.5,-6.84,0.001
+Game fish,Australasia,37,31.9,70.3,58.9 - 81.0,-6.7,0.001
+Game fish,Indo-Malay,60,40.9,68.6,60.2 - 76.8,-6.48,0.001
+Game fish,Nearctic,114,47.3,70.1,64.4 - 75.6,-8.07,0.001
+Game fish,Neotropic,93,55.5,72.8,66.2 - 79.0,-5.32,0.001
+Game fish,Palearctic,92,42.4,72,65.3 - 78.2,-9.01,0.001
+All uses,Afrotropic,784,47,54.9,52.4 - 57.3,-6.49,0.001
+All uses,Australasia,118,21.7,42,34.9 - 48.9,-5.7,0.001
+All uses,Indo-Malay,491,39.5,48.1,44.7 - 51.2,-5.23,0.001
+All uses,Nearctic,210,25.4,31.3,27.0 - 35.9,-2.61,0.006
+All uses,Neotropic,718,53.4,58.6,56.2 - 61.1,-4.06,0.001
+All uses,Palearctic,263,27.5,41.7,37.3 - 46.0,-6.37,0.001
