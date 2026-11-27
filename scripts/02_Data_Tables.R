@@ -18,7 +18,6 @@ pca_trait <- readRDS("dataPrepared/pca_trait.rds")
 
 TRAITS      <- c("es", "ep", "ms", "mp", "elo", "wid", "pp", "ps", "cs", "svl", "bm")
 USAGES_ALL  <- c(USAGES, "All uses")
-POOL_LABEL  <- "All species"
 
 ## --- Raw occurrences ---------------------------------------------------------
 
@@ -29,10 +28,8 @@ trait_complete <- traits %>%
   str_squish() %>%
   str_to_lower()
 
-uses_tbl <- pca_trait$uses %>%
-  rownames_to_column("Species") %>%
-  transmute(sp_key = str_to_lower(str_squish(Species)), across(all_of(USAGES_ALL), as.integer)) %>%
-  distinct(sp_key, .keep_all = TRUE)
+uses_tbl <- uses_table(pca_trait) %>%
+  select(sp_key, all_of(USAGES_ALL))
 
 raw_occ <- occurrences %>%
   transmute(
@@ -68,8 +65,6 @@ realm_summary <- bind_rows(
   ) %>%
   relocate(Species, .before = `Used species`)
 
-print(realm_summary)
-
 # --- Species per realm and use ------------------------------------------------
 
 pairs_status <- raw_occ %>%
@@ -80,21 +75,17 @@ pairs_status <- raw_occ %>%
             by = c("Species", "Realm")) %>%
   mutate(retained = replace_na(retained, FALSE))
 
-use_realm_long <- purrr::map_dfr(c(POOL_LABEL, USAGES_ALL), function(u) {
-  sub <- if (u == POOL_LABEL) pairs_status else pairs_status %>% filter(.data[[u]] == 1L)
+use_realm_n <- purrr::map_dfr(c("All species", USAGES_ALL), function(u) {
+  sub <- if (u == "All species") pairs_status else pairs_status %>% filter(.data[[u]] == 1L)
 
   bind_rows(sub, sub %>% mutate(Realm = "Global")) %>%
     group_by(Realm) %>%
     summarise(N_retained = n_distinct(Species[retained]), .groups = "drop") %>%
     mutate(Usage = u, .before = 1)
 }) %>%
-  mutate(
-    Usage = factor(Usage, levels = c(POOL_LABEL, USAGES_ALL)),
-    Realm = factor(Realm, levels = c(REALMS, "Global"))
-  ) %>%
-  arrange(Usage, Realm)
-
-use_realm_n <- to_wide(use_realm_long, "N_retained")
+  mutate(Realm = factor(Realm, levels = c(REALMS, "Global"))) %>%
+  arrange(Realm) %>%
+  pivot_wider(names_from = Realm, values_from = N_retained)
 
 # --- Exclusion reasons --------------------------------------------------------
 
@@ -120,16 +111,17 @@ exclusion_reasons <- raw_occ %>%
   arrange(Realm) %>%
   mutate(Total_excluded = rowSums(across(where(is.numeric))))
 
+print(realm_summary)
+print(use_realm_n, width = Inf)
 print(exclusion_reasons, n = Inf, width = Inf)
-print(use_realm_n, n = Inf, width = Inf)
 
 # --- Save ---------------------------------------------------------------------
 
 dir.create("output", showWarnings = FALSE)
 
-write_csv(realm_summary,     "output/TableS1_realm_summary.csv")
-write_csv(exclusion_reasons, "output/TableS7a_data_exclusion_reasons.csv")
-write_csv(use_realm_n,       "output/TableS7b_species_by_realm_usage.csv")
+write_csv(realm_summary,     "output/table_S1a.csv")
+write_csv(exclusion_reasons, "output/table_S1b.csv")
+write_csv(use_realm_n,       "output/table_S1c.csv")
 
 # --- Session ------------------------------------------------------------------
 

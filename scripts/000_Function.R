@@ -17,13 +17,10 @@ REALM_PALETTE <- c(
 SEED   <- 123L
 N_REPS <- 999L
 
-# R default generators, set explicitly so that a change of default cannot alter the null models
 RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
 
-# Density quantile defining the realm morphospaces and the common core (scripts 06, 08, 09)
 CORE_QUANT <- 0.95
 
-# Families excluded on expert advice (scripts 10 and 12); their species are kept in N
 EXPERT_EXCLUSIONS <- tibble::tribble(
   ~Realm,       ~Family,
   "Palearctic", "Gobiidae"
@@ -49,6 +46,15 @@ read_species_realm <- function() {
   readRDS("dataPrepared/species_realm.rds")
 }
 
+uses_table <- function(pca_trait) {
+  pca_trait$uses %>%
+    rownames_to_column("Species") %>%
+    transmute(sp_key = str_to_lower(str_squish(Species)),
+              across(all_of(colnames(pca_trait$uses)), as.integer)) %>%
+    mutate(`All uses` = as.integer(if_any(all_of(USAGES), ~ .x == 1L))) %>%
+    distinct(sp_key, .keep_all = TRUE)
+}
+
 usage_long <- function(species_realm, usages = USAGES) {
   species_realm %>%
     select(Realm, Species, all_of(usages)) %>%
@@ -71,11 +77,6 @@ n_workers <- function(reserve = 2L) {
 
 # --- SES and P ----------------------------------------------------------------
 
-# P is the rank of the observed value among the B null values (see perm_stats):
-#   P = (1 + #(null < obs) + #(null == obs) / 2) / (B + 1)
-# P close to 1 means the observed value is above (almost) all null values.
-# Significantly lower than random if P < alpha / 2 (0.025), significantly higher if
-# P > 1 - alpha / 2 (0.975), as defined in the Supplementary Materials.
 null_significant <- function(p, alpha = 0.05) {
   !is.na(p) & (p < alpha / 2 | p > 1 - alpha / 2)
 }
@@ -202,10 +203,6 @@ null_richness_global <- function(u, usage_tbl, realms, sp_cells,
 
 # --- Overlap ------------------------------------------------------------------
 
-# Proportion of shared morphological diversity (Pshared), from the decomposition of the
-# TPD dissimilarity of Carmona et al. (2016) (body of TPD::dissim): 1 - P_non-shared.
-# O is the overlap of the two densities; A, B and C split the dissimilarity into shared
-# and non-shared cells. Returns NA when the two densities are identical (O = 1).
 pair_overlap <- function(a, b) {
   both <- a > 0 & b > 0
   O    <- sum(pmin(a[both], b[both]))
@@ -661,9 +658,6 @@ top_families_by_realm <- function(df, min_sp = 10, min_pct = 3) {
     ungroup()
 }
 
-# The silhouettes are distributed in cache_file. Downloading missing ones (network) and
-# rewriting this input file only happens with options(fishbiogeo.allow_download = TRUE)
-# (or the environment variable FISHBIOGEO_ALLOW_DOWNLOAD=TRUE, used by 000_Run_All.R).
 fetch_phylopic_cache <- function(manifest, cache_file,
                                  allow_download = getOption("fishbiogeo.allow_download",
                                                             as.logical(Sys.getenv("FISHBIOGEO_ALLOW_DOWNLOAD", "FALSE")))) {
@@ -804,13 +798,4 @@ save_figure <- function(plot, name, width_mm, height_mm, dir = "figures") {
          units = "mm", bg = "white", device = cairo_pdf)
   ggsave(file.path(dir, paste0(name, ".png")), plot, width = width_mm, height = height_mm,
          units = "mm", dpi = 600, bg = "white")
-}
-
-# --- Tables -------------------------------------------------------------------
-
-to_wide <- function(df, value_col) {
-  df %>%
-    select(Usage, Realm, all_of(value_col)) %>%
-    pivot_wider(names_from = Realm, values_from = all_of(value_col)) %>%
-    arrange(Usage)
 }

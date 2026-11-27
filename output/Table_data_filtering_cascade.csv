@@ -1,7 +1,0 @@
-Step,Filter_added,N_records,N_species,N_species_excluded_at_step,N_species_excluded_cumul,Pct_of_original,N_species_realm
-0,None (raw database),110530,14953,NA,0,100,16258
-1,Valid species name,110530,14953,0,0,100,16258
-2,Complete morphological traits,85230,8958,5995,5995,59.9,9811
-3,Native occurrences only,77388,8958,0,5995,59.9,9569
-4,Extant species only,77105,8921,37,6032,59.7,9531
-5,Realm assigned,77105,8921,0,6032,59.7,9531

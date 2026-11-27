@@ -5,8 +5,8 @@
 .Ruserdata
 Rplots.pdf
 
-# renv: project library and cache (renv.lock, .Rprofile and renv/activate.R are versioned;
-# renv/.gitignore excludes renv/library/ and the other local folders)
+# Manuscript drafts
+papers/
 
 # Created by scripts/01_Data.R
 dataPrepared/species_realm.rds

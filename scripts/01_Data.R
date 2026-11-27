@@ -25,10 +25,7 @@ traits_tbl <- traits %>%
   rownames_to_column("Species") %>%
   transmute(sp_key = str_to_lower(str_squish(Species)), across(all_of(TRAITS)))
 
-uses_tbl <- pca_trait$uses %>%
-  rownames_to_column("Species") %>%
-  transmute(sp_key = str_to_lower(str_squish(Species)),
-            across(all_of(colnames(pca_trait$uses)), as.integer))
+uses_tbl <- uses_table(pca_trait)
 
 taxonomy_tbl <- taxonomy %>%
   transmute(Species = str_squish(str_replace_all(Genus.species, "\\.", " ")),
