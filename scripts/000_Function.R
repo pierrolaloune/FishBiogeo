@@ -563,7 +563,7 @@ plot_core_ridges <- function(scores_realm, scores_world, usage, axes, lims, mean
 
 # --- Fig. 1 -------------------------------------------------------------------
 
-plot_realm_bars <- function(df, realm, y_max, col_shared = "grey88", bar_width = 0.6) {
+plot_realm_bars <- function(df, realm, y_max, y_title = " ", col_shared = "grey88", bar_width = 0.6) {
   df_r     <- df %>% filter(Realm == realm)
   col_r    <- REALM_PALETTE[[realm]]
   col_text <- if (realm == "Indo-Malay") "grey15" else "white"
@@ -583,7 +583,7 @@ plot_realm_bars <- function(df, realm, y_max, col_shared = "grey88", bar_width =
     scale_x_continuous(breaks = seq_along(USAGES), labels = c("Fisheries", "Aquarium", "Aqua-\nculture", "Game\nfish"),
                        expand = expansion(add = 0.5)) +
     scale_y_continuous(limits = c(0, y_max), expand = expansion(mult = c(0, 0))) +
-    labs(x = NULL, y = "% of global") +
+    labs(x = NULL, y = y_title) +
     theme_minimal(base_size = TEXT_PT) +
     theme(
       legend.position    = "none",

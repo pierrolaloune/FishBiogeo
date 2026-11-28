@@ -21,6 +21,7 @@ SES_H_MM     <- 32
 TITLE_A <- "A  Morphological richness and uniqueness"
 TITLE_B <- "B  Morphological richness"
 TITLE_C <- "C  Morphological uniqueness"
+Y_TITLE <- "Percentage of\nglobal morphospace"
 
 anchors <- tribble(
   ~Realm,        ~lon,  ~lat, ~row,     ~slot,
@@ -85,7 +86,7 @@ for (i in seq_len(nrow(anchors))) {
   a <- anchors[i, ]
   p_map <- p_map +
     inset_element(
-      plot_realm_bars(bar_df, a$Realm, y_max),
+      plot_realm_bars(bar_df, a$Realm, y_max, y_title = if (a$slot == 1) Y_TITLE else " \n "),
       left     = (a$panel_left   - x_lim[1]) / diff(x_lim),
       right    = (a$panel_right  - x_lim[1]) / diff(x_lim),
       bottom   = (a$panel_bottom - y_lim[1]) / diff(y_lim),
