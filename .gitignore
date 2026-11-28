@@ -5,8 +5,9 @@
 .Ruserdata
 Rplots.pdf
 
-# Manuscript drafts
+# Manuscript drafts and their LaTeX typesetting
 papers/
+latex/
 
 # Created by scripts/01_Data.R
 dataPrepared/species_realm.rds

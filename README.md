@@ -1,53 +1,94 @@
-# FishBiogeo
+# Biogeography and human demand shape exploitation of freshwater fish
 
-R code for:
+**Authors:** Pierre Bouchet, Sébastien Brosse, Aurèle Toussaint
+**Journal:** *Science* (in press)
+**Contact:** Pierre Bouchet, pierre.bouchet@utoulouse.fr, Centre de Recherche sur la Biodiversité et l'Environnement (CRBE), Université de Toulouse, France
 
-> Bouchet P., Brosse S. & Toussaint A. Biogeography and human demand shape exploitation of freshwater fish. *Science* (in press).
+This repository holds the data and R code needed to reproduce every figure and supplementary table of the paper. The study compares the morphology of freshwater fishes used by humans (fisheries, aquaculture, aquarium trade, game fishing) across the six biogeographic realms of the world. It covers 8,921 native species, of which 2,291 are used by humans.
 
-The analyses cover 8,921 native freshwater fish species in six biogeographic realms and four human uses (fisheries, aquaculture, aquarium trade, game fishing).
+---
 
-## Run
+## 1. Pipeline structure
 
-1. Open `fishBiogeo.Rproj` in RStudio (R 4.5.2).
-2. Install the package versions used for the paper (once): `renv::restore()`
-3. Run everything (about 5 minutes): `source("scripts/000_Run_All.R")`
+```
+FishBiogeo/
+├── dataPrepared/   Input data (see section 2)
+├── scripts/        R scripts, numbered in the order they run
+├── output/         Supplementary tables (CSV) and intermediate files
+├── figures/        Figures of the paper (PDF and PNG)
+├── renv.lock       R and package versions used for the paper
+└── fishBiogeo.Rproj
+```
 
-Tables go to `output/`, figures to `figures/`, logs to `output/logs/`.
+### Scripts
 
-## Scripts
+| Script | What it does | Produces |
+|---|---|---|
+| `000_Run_All.R` | Runs the whole pipeline, from 01 to 12 | Everything below |
+| `000_Library.R` | Loads the R packages | |
+| `000_Function.R` | Shared settings (realms, uses, colours, seed) and functions | |
+| `01_Data.R` | Merges occurrences, traits, taxonomy and human uses into one species table | `dataPrepared/species_realm.rds` |
+| `02_Data_Tables.R` | Counts basins and species per realm and use, and the species excluded | Table S1 |
+| `03_Richness_Uniqueness.R` | Morphological richness and uniqueness of used species, against null models | Table S2 |
+| `04_Map_Richness.R` | World map of morphological richness and uniqueness | Fig. 1 |
+| `05_Families_Realm.R` | Main families of used species in each realm | Fig. 2 |
+| `06_Overlap.R` | Morphological overlap between pairs of realms, against null models | Fig. 3, Table S5 |
+| `07_PC_Scores.R` | Mean morphology of used species compared with the regional fauna | Tables S3, S4 |
+| `08_Contours.R` | Morphospace contours of each realm and use | Input of script 10 |
+| `09_Core_TPD.R` | Morphologies shared by all realms (common core), against null models | Table S6 |
+| `10_Core.R` | Common core and distributions of morphological scores | Fig. 4, fig. S3 |
+| `11_Families_Use.R` | Main families for each use and realm | fig. S1 |
+| `12_PCA_Circle.R` | Contribution of each trait to the morphospace axes | fig. S2 |
 
-| Script | Output |
-|---|---|
-| `000_Run_All.R` | Runs scripts 01 to 12 |
-| `000_Library.R` | Packages |
-| `000_Function.R` | Shared parameters and functions |
-| `01_Data.R` | `dataPrepared/species_realm.rds` |
-| `02_Data_Tables.R` | Table S1 |
-| `03_Richness_Uniqueness.R` | Table S2 |
-| `04_Map_Richness.R` | Fig. 1 |
-| `05_Families_Realm.R` | Fig. 2 |
-| `06_Overlap.R` | Fig. 3, Table S5 |
-| `07_PC_Scores.R` | Tables S3, S4 |
-| `08_Contours.R` | Contours used by 10 |
-| `09_Core_TPD.R` | Table S6 |
-| `10_Core.R` | Fig. 4, fig. S3 |
-| `11_Families_Use.R` | fig. S1 |
-| `12_PCA_Circle.R` | fig. S2 |
+Every script starts from the species table built by `01_Data.R`. Three scripts also depend on others: `04` uses the results of `03`, and `10` uses those of `07`, `08` and `09`.
 
-Run 01 first. 04 needs 03; 10 needs 07, 08 and 09.
+### Outputs
 
-Files are named after the paper: `figures/Fig1.pdf`, `figures/FigS1.pdf`, `output/table_S2.csv`, etc.
+- `figures/`: `Fig1` to `Fig4` and `FigS1` to `FigS3`, each as PDF and PNG.
+- `output/`: one CSV per supplementary table (`table_S1a.csv` to `table_S6.csv`), the credits of the fish silhouettes (`phylopic_credits.csv`), and the intermediate files passed between scripts (`.rds`).
+- `output/logs/`: what each script printed while it ran.
 
-## Reproducibility
+---
 
-- Null models: 999 randomisations, fixed seed (`SEED = 123` in `000_Function.R`). Results do not depend on the number of CPU cores.
-- P = (1 + number of null values below the observed value + half the ties) / 1000. Lower than random if P < 0.025, higher than random if P > 0.975.
-- The null model of `09_Core_TPD.R` is cached in `output/null_core_tpd_B999.rds` and recomputed automatically if its inputs change.
+## 2. Data description
 
-## Data
+All input files are in `dataPrepared/`.
 
-`dataPrepared/` holds the input data. `pca_trait.rds` (trait PCA) and `tpd_trait.rds` (species TPDs) are provided ready to use. On macOS and Linux, `sf` needs GDAL, GEOS and PROJ ([installation](https://r-spatial.github.io/sf/#installing)).
+| File | Content | Source |
+|---|---|---|
+| `GloBasinFish.csv` | Occurrences of freshwater fish species in the drainage basins of the world (110,530 records), with native or non-native status, extinction status and biogeographic realm | Tedesco et al. (2017), *Scientific Data* |
+| `TraitFishImputed.txt` | Eleven morphological traits for 8,970 species, linked to locomotion and feeding, with missing values imputed | FishMORPH, Brosse et al. (2021), *Global Ecology and Biogeography*; body length and mass from FishBase |
+| `FishMORPH_Traits.rds` | Taxonomy (order, family) of the FishMORPH species | FishMORPH |
+| `pca_trait.rds` | Principal component analysis of the eleven traits (the morphospace, 4 axes), and the human uses of each species | This study; uses from FishBase |
+| `tpd_trait.rds` | Trait probability density of each species in the 4-axis morphospace | This study (R package `TPD`) |
+| `realms_dissolved.rds` | Outlines of the six biogeographic realms, used for the maps | Drainage basins of Tedesco et al. (2017) |
+| `phylopic_manifest.csv` | Fish silhouette chosen for each family, with its author and licence | PhyloPic (phylopic.org) |
+| `phylopic_silhouettes.rds` | The silhouettes themselves, stored so that no internet connection is needed | PhyloPic |
 
-## Contact
+`species_realm.rds` is not distributed: `01_Data.R` creates it. It lists every native, extant species with its realm, traits, family and uses.
 
-Pierre Bouchet, CRBE, Université de Toulouse, France · pierre.bouchet@utoulouse.fr
+The six realms are the Afrotropic, Australasia, Indo-Malay, the Nearctic, the Neotropic and the Palearctic. A species is counted as used if FishBase records it for at least one of the four uses studied.
+
+Please cite the original sources when reusing these data.
+
+---
+
+## 3. Running guide
+
+**You need** R 4.5.2 and, ideally, RStudio. On macOS and Linux, the `sf` package also needs the GDAL, GEOS and PROJ libraries ([how to install them](https://r-spatial.github.io/sf/#installing)).
+
+1. **Download the repository**: click *Code > Download ZIP* on GitHub and unzip it, or run `git clone https://github.com/pierrolaloune/FishBiogeo.git`.
+2. **Open the project**: double-click `fishBiogeo.Rproj`. All paths are relative to this folder.
+3. **Install the packages** (only the first time, a few minutes). This installs the exact package versions used for the paper:
+   ```r
+   renv::restore()
+   ```
+4. **Run the analysis** (about 7 minutes):
+   ```r
+   source("scripts/000_Run_All.R")
+   ```
+5. **Look at the results** in `figures/` and `output/`.
+
+To rerun a single figure or table, run `01_Data.R` once, then the script you need (see the table in section 1).
+
+**Same results every time.** Each null model uses 999 randomisations with a fixed seed, so every run gives the same numbers, whatever the computer.
