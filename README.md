@@ -5,7 +5,6 @@
 This repository is archived in Zenodo: [https://doi.org/10.5281/zenodo.24680047](https://doi.org/10.5281/zenodo.24680047)
 
 **Authors:** Pierre Bouchet, Sébastien Brosse, Aurèle Toussaint
-**Journal:** *Science* (in press)
 **Contact:** Pierre Bouchet, pierre.bouchet@utoulouse.fr, Centre de Recherche sur la Biodiversité et l'Environnement (CRBE), Université de Toulouse, France
 
 This repository holds the data and R code needed to reproduce every figure and supplementary table of the paper. The study compares the morphology of freshwater fishes used by humans (fisheries, aquaculture, aquarium trade, game fishing) across the six biogeographic realms of the world. It covers 8,921 native species, of which 2,291 are used by humans.
