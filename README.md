@@ -1,5 +1,9 @@
 # Biogeography and human demand shape exploitation of freshwater fish
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24680047.svg)](https://doi.org/10.5281/zenodo.24680047)
+
+This repository is archived in Zenodo: [https://doi.org/10.5281/zenodo.24680047](https://doi.org/10.5281/zenodo.24680047)
+
 **Authors:** Pierre Bouchet, Sébastien Brosse, Aurèle Toussaint
 **Journal:** *Science* (in press)
 **Contact:** Pierre Bouchet, pierre.bouchet@utoulouse.fr, Centre de Recherche sur la Biodiversité et l'Environnement (CRBE), Université de Toulouse, France
@@ -92,3 +96,13 @@ Please cite the original sources when reusing these data.
 To rerun a single figure or table, run `01_Data.R` once, then the script you need (see the table in section 1).
 
 **Same results every time.** Each null model uses 999 randomisations with a fixed seed, so every run gives the same numbers, whatever the computer.
+
+---
+
+## 4. Licence
+
+[![CC BY-NC 4.0](https://licensebuttons.net/l/by-nc/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc/4.0/)
+
+Unless otherwise stated, the content of this repository, by Pierre Bouchet, Sébastien Brosse and Aurèle Toussaint, is licensed under a [Creative Commons Attribution-NonCommercial 4.0 International licence (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
+
+This licence does not apply to third-party data and images, which remain under their original terms (see section 2 and `output/phylopic_credits.csv`).

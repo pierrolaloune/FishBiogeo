@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use these data or code, please cite the article below."
+type: dataset
+title: "Data and code for: Biogeography and human demand shape exploitation of freshwater fish"
+authors:
+  - family-names: "Bouchet"
+    given-names: "Pierre"
+    affiliation: "Centre de Recherche sur la Biodiversité et l'Environnement (CRBE), UMR 5300 UT-CNRS-IRD-INPT, Université de Toulouse, Toulouse, France"
+  - family-names: "Brosse"
+    given-names: "Sébastien"
+    affiliation: "Centre de Recherche sur la Biodiversité et l'Environnement (CRBE), UMR 5300 UT-CNRS-IRD-INPT, Université de Toulouse, Toulouse, France"
+  - family-names: "Toussaint"
+    given-names: "Aurèle"
+    affiliation: "Centre de Recherche sur la Biodiversité et l'Environnement (CRBE), UMR 5300 UT-CNRS-IRD-INPT, Université de Toulouse, Toulouse, France"
+contact:
+  - family-names: "Bouchet"
+    given-names: "Pierre"
+    email: "pierre.bouchet@utoulouse.fr"
+license: CC-BY-NC-4.0
+repository-code: "https://github.com/pierrolaloune/FishBiogeo"
+preferred-citation:
+  type: article
+  title: "Biogeography and human demand shape exploitation of freshwater fish"
+  authors:
+    - family-names: "Bouchet"
+      given-names: "Pierre"
+    - family-names: "Brosse"
+      given-names: "Sébastien"
+    - family-names: "Toussaint"
+      given-names: "Aurèle"
+  journal: "Science"
+  status: in-press
