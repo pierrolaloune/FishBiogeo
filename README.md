@@ -95,7 +95,7 @@ To rerun a single figure or table, run `01_Data.R` once, then the script you nee
 ## 4. Licence
 
 © 2026 BOUCHET Pierre. Unless otherwise stated, the content of this submission is licensed under
-[Creative Commons Attribution - Pas d'Utilisation Commerciale 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/deed.en).
+[Creative Commons Attribution – No Commercial Use 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/deed.en).
 
 [![CC BY-NC 4.0](https://licensebuttons.net/l/by-nc/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc/4.0/deed.en)
 
