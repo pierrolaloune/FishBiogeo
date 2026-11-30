@@ -90,4 +90,11 @@ Please cite the original sources when reusing these data.
 
 To rerun a single figure or table, run `01_Data.R` once, then the script you need (see the table in section 1).
 
+## 4. Licence
+
+© ANNÉE VOTRE NOM. Sauf mention contraire, le contenu de ce dépôt est sous licence
+[Creative Commons Attribution - Pas d'Utilisation Commerciale 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/deed.fr).
+
+[![CC BY-NC 4.0](https://licensebuttons.net/l/by-nc/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc/4.0/deed.fr)
+
 **Same results every time.** Each null model uses 999 randomisations with a fixed seed, so every run gives the same numbers, whatever the computer.
