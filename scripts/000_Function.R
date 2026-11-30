@@ -78,14 +78,14 @@ n_workers <- function(reserve = 2L) {
 # --- SES and P ----------------------------------------------------------------
 
 null_significant <- function(p, alpha = 0.05) {
-  !is.na(p) & (p < alpha / 2 | p > 1 - alpha / 2)
+  !is.na(p) & p <= alpha
 }
 
-null_direction <- function(p, alpha = 0.05) {
+null_direction <- function(p, ses, alpha = 0.05) {
   dplyr::case_when(
-    is.na(p)                    ~ NA_character_,
+    is.na(p) | is.na(ses)       ~ NA_character_,
     !null_significant(p, alpha) ~ "Not different from random",
-    p > 0.5                     ~ "Higher than random",
+    ses > 0                     ~ "Higher than random",
     TRUE                        ~ "Lower than random"
   )
 }
@@ -116,10 +116,15 @@ perm_stats <- function(obs, rand, probs = c(0.025, 0.975)) {
     c(NA_real_, NA_real_)
   }
 
+  # Two-sided P: twice the smaller tail. The observed value is counted in each tail (+1), so the
+  # smallest P is 2 / (B + 1) on both sides; ties count for half.
   p_val <- if (!is.finite(obs) || B < 1) {
     NA_real_
   } else {
-    (1 + sum(rand < obs) + sum(rand == obs) / 2) / (B + 1)
+    n_tied  <- sum(rand == obs) / 2
+    p_lower <- (1 + sum(rand < obs) + n_tied) / (B + 1)
+    p_upper <- (1 + sum(rand > obs) + n_tied) / (B + 1)
+    min(1, 2 * min(p_lower, p_upper))
   }
 
   tibble::tibble(
