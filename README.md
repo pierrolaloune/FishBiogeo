@@ -103,5 +103,3 @@ To rerun a single figure or table, run `01_Data.R` once, then the script you nee
 [![CC BY-NC 4.0](https://licensebuttons.net/l/by-nc/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc/4.0/)
 
 Unless otherwise stated, the content of this repository, by Pierre Bouchet, Sébastien Brosse and Aurèle Toussaint, is licensed under a [Creative Commons Attribution-NonCommercial 4.0 International licence (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
-
-This licence does not apply to third-party data and images, which remain under their original terms (see section 2 and `output/phylopic_credits.csv`).
