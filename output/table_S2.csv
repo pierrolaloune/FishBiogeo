@@ -1,49 +1,49 @@
 Usage,Realm,Metric,n sp,Observed (%),Null mean (%),Null 95% CI,SES,P
-Fisheries,Afrotropic,Uni,592,54.6,26.4,23.3 - 29.5,17.96,1.000
-Fisheries,Afrotropic,Glob,592,38.2,46.7,45.0 - 48.3,-10.39,0.001
-Fisheries,Australasia,Uni,77,29.7,13.4,7.1 - 20.0,5,1.000
-Fisheries,Australasia,Glob,77,8.4,7.7,7.1 - 8.2,2.57,0.995
-Fisheries,Indo-Malay,Uni,383,43.2,20,16.5 - 23.5,12.58,1.000
-Fisheries,Indo-Malay,Glob,383,33.3,32.8,31.5 - 34.1,0.7,0.758
-Fisheries,Nearctic,Uni,120,21.8,14.4,8.9 - 19.8,2.59,0.993
-Fisheries,Nearctic,Glob,120,11,11.7,11.0 - 12.4,-2.04,0.017
-Fisheries,Neotropic,Uni,493,55.8,23.1,19.5 - 26.4,18.83,1.000
-Fisheries,Neotropic,Glob,493,38.1,40.3,38.8 - 41.7,-3,0.002
-Fisheries,Palearctic,Uni,199,31.7,15.8,11.9 - 20.7,7.17,1.000
-Fisheries,Palearctic,Glob,199,19.4,18.6,17.7 - 19.5,1.92,0.968
-Aquarium,Afrotropic,Uni,622,57.5,29.5,26.4 - 32.8,16.73,1.000
-Aquarium,Afrotropic,Glob,622,45.1,54.1,52.1 - 56.1,-8.91,0.001
-Aquarium,Australasia,Uni,51,33.7,11.7,4.9 - 20.3,5.42,1.000
-Aquarium,Australasia,Glob,51,6.4,6.2,5.7 - 6.8,0.57,0.718
-Aquarium,Indo-Malay,Uni,229,50.4,15.9,11.9 - 20.1,15.86,1.000
-Aquarium,Indo-Malay,Glob,229,25.2,24.5,23.1 - 25.8,1.02,0.850
-Aquarium,Nearctic,Uni,65,16.1,12.3,5.7 - 20.3,1,0.849
-Aquarium,Nearctic,Glob,65,7,7.9,7.2 - 8.5,-2.7,0.003
-Aquarium,Neotropic,Uni,564,61.8,26.8,23.5 - 30.4,20.47,1.000
-Aquarium,Neotropic,Glob,564,49.2,50.2,48.3 - 52.0,-1.01,0.159
-Aquarium,Palearctic,Uni,46,26.8,11.9,4.6 - 21.3,3.54,1.000
-Aquarium,Palearctic,Glob,46,5.9,5.7,5.2 - 6.2,0.68,0.754
-Aquaculture,Afrotropic,Uni,34,43.1,20.2,8.7 - 33.9,3.54,1.000
-Aquaculture,Afrotropic,Glob,34,16.6,16.3,14.7 - 18.1,0.31,0.623
-Aquaculture,Australasia,Uni,20,22.1,18.7,3.4 - 35.3,0.42,0.664
-Aquaculture,Australasia,Glob,20,10.1,9.6,8.2 - 11.1,0.59,0.744
-Aquaculture,Indo-Malay,Uni,86,48.5,27.9,18.9 - 36.0,4.74,1.000
-Aquaculture,Indo-Malay,Glob,86,39.2,40,37.5 - 42.3,-0.6,0.275
-Aquaculture,Nearctic,Uni,34,32.5,20,8.0 - 33.8,1.88,0.964
-Aquaculture,Nearctic,Glob,34,16.2,16.3,14.6 - 18.0,-0.11,0.463
-Aquaculture,Neotropic,Uni,57,65.9,22.9,13.0 - 33.9,7.87,1.000
-Aquaculture,Neotropic,Glob,57,27.7,26.9,24.8 - 29.1,0.68,0.760
-Aquaculture,Palearctic,Uni,82,38.1,27.4,19.0 - 36.3,2.4,0.990
-Aquaculture,Palearctic,Glob,82,38.1,38.2,35.8 - 40.7,-0.07,0.467
-Game fish,Afrotropic,Uni,86,48.2,23.5,15.6 - 32.2,5.69,1.000
-Game fish,Afrotropic,Glob,86,26,26.6,24.8 - 28.4,-0.61,0.274
-Game fish,Australasia,Uni,37,31.9,19.4,8.6 - 31.5,2.1,0.980
-Game fish,Australasia,Glob,37,13,11.8,10.7 - 13.1,1.92,0.968
-Game fish,Indo-Malay,Uni,60,40.9,21.3,12.1 - 31.4,3.89,0.999
-Game fish,Indo-Malay,Glob,60,20.5,18.9,17.4 - 20.5,2,0.971
-Game fish,Nearctic,Uni,114,47.3,26.5,19.2 - 34.1,5.71,1.000
-Game fish,Nearctic,Glob,114,31,34.5,32.4 - 36.5,-3.36,0.001
-Game fish,Neotropic,Uni,93,55.5,24.1,16.3 - 32.5,7.53,1.000
-Game fish,Neotropic,Glob,93,29.4,28.5,26.5 - 30.4,0.91,0.820
-Game fish,Palearctic,Uni,92,42.4,24.1,16.3 - 32.2,4.55,1.000
-Game fish,Palearctic,Glob,92,28.2,28.3,26.4 - 30.2,-0.1,0.456
+Fisheries,Afrotropic,Uni,592,54.6,26.4,23.3 - 29.5,17.96,0.002
+Fisheries,Afrotropic,Glob,592,38.2,46.7,45.0 - 48.3,-10.39,0.002
+Fisheries,Australasia,Uni,77,29.7,13.4,7.1 - 20.0,5,0.002
+Fisheries,Australasia,Glob,77,8.4,7.7,7.1 - 8.2,2.57,0.012
+Fisheries,Indo-Malay,Uni,383,43.2,20,16.5 - 23.5,12.58,0.002
+Fisheries,Indo-Malay,Glob,383,33.3,32.8,31.5 - 34.1,0.7,0.486
+Fisheries,Nearctic,Uni,120,21.8,14.4,8.9 - 19.8,2.59,0.016
+Fisheries,Nearctic,Glob,120,11,11.7,11.0 - 12.4,-2.04,0.034
+Fisheries,Neotropic,Uni,493,55.8,23.1,19.5 - 26.4,18.83,0.002
+Fisheries,Neotropic,Glob,493,38.1,40.3,38.8 - 41.7,-3,0.005
+Fisheries,Palearctic,Uni,199,31.7,15.8,11.9 - 20.7,7.17,0.002
+Fisheries,Palearctic,Glob,199,19.4,18.6,17.7 - 19.5,1.92,0.066
+Aquarium,Afrotropic,Uni,622,57.5,29.5,26.4 - 32.8,16.73,0.002
+Aquarium,Afrotropic,Glob,622,45.1,54.1,52.1 - 56.1,-8.91,0.002
+Aquarium,Australasia,Uni,51,33.7,11.7,4.9 - 20.3,5.42,0.002
+Aquarium,Australasia,Glob,51,6.4,6.2,5.7 - 6.8,0.57,0.566
+Aquarium,Indo-Malay,Uni,229,50.4,15.9,11.9 - 20.1,15.86,0.002
+Aquarium,Indo-Malay,Glob,229,25.2,24.5,23.1 - 25.8,1.02,0.303
+Aquarium,Nearctic,Uni,65,16.1,12.3,5.7 - 20.3,1,0.304
+Aquarium,Nearctic,Glob,65,7,7.9,7.2 - 8.5,-2.7,0.006
+Aquarium,Neotropic,Uni,564,61.8,26.8,23.5 - 30.4,20.47,0.002
+Aquarium,Neotropic,Glob,564,49.2,50.2,48.3 - 52.0,-1.01,0.318
+Aquarium,Palearctic,Uni,46,26.8,11.9,4.6 - 21.3,3.54,0.002
+Aquarium,Palearctic,Glob,46,5.9,5.7,5.2 - 6.2,0.68,0.493
+Aquaculture,Afrotropic,Uni,34,43.1,20.2,8.7 - 33.9,3.54,0.002
+Aquaculture,Afrotropic,Glob,34,16.6,16.3,14.7 - 18.1,0.31,0.757
+Aquaculture,Australasia,Uni,20,22.1,18.7,3.4 - 35.3,0.42,0.674
+Aquaculture,Australasia,Glob,20,10.1,9.6,8.2 - 11.1,0.59,0.514
+Aquaculture,Indo-Malay,Uni,86,48.5,27.9,18.9 - 36.0,4.74,0.002
+Aquaculture,Indo-Malay,Glob,86,39.2,40,37.5 - 42.3,-0.6,0.549
+Aquaculture,Nearctic,Uni,34,32.5,20,8.0 - 33.8,1.88,0.074
+Aquaculture,Nearctic,Glob,34,16.2,16.3,14.6 - 18.0,-0.11,0.926
+Aquaculture,Neotropic,Uni,57,65.9,22.9,13.0 - 33.9,7.87,0.002
+Aquaculture,Neotropic,Glob,57,27.7,26.9,24.8 - 29.1,0.68,0.481
+Aquaculture,Palearctic,Uni,82,38.1,27.4,19.0 - 36.3,2.4,0.022
+Aquaculture,Palearctic,Glob,82,38.1,38.2,35.8 - 40.7,-0.07,0.933
+Game fish,Afrotropic,Uni,86,48.2,23.5,15.6 - 32.2,5.69,0.002
+Game fish,Afrotropic,Glob,86,26,26.6,24.8 - 28.4,-0.61,0.547
+Game fish,Australasia,Uni,37,31.9,19.4,8.6 - 31.5,2.1,0.042
+Game fish,Australasia,Glob,37,13,11.8,10.7 - 13.1,1.92,0.066
+Game fish,Indo-Malay,Uni,60,40.9,21.3,12.1 - 31.4,3.89,0.004
+Game fish,Indo-Malay,Glob,60,20.5,18.9,17.4 - 20.5,2,0.060
+Game fish,Nearctic,Uni,114,47.3,26.5,19.2 - 34.1,5.71,0.002
+Game fish,Nearctic,Glob,114,31,34.5,32.4 - 36.5,-3.36,0.002
+Game fish,Neotropic,Uni,93,55.5,24.1,16.3 - 32.5,7.53,0.002
+Game fish,Neotropic,Glob,93,29.4,28.5,26.5 - 30.4,0.91,0.363
+Game fish,Palearctic,Uni,92,42.4,24.1,16.3 - 32.2,4.55,0.002
+Game fish,Palearctic,Glob,92,28.2,28.3,26.4 - 30.2,-0.1,0.912

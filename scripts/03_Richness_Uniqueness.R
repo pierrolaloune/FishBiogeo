@@ -97,13 +97,13 @@ table_richness_uniqueness <- bind_rows(
           factor(Metric, levels = c("Uni", "Glob")))
 
 null_summary <- bind_rows(
-  richness_uniqueness %>% transmute(Model = "Uni", Usage, P = Pval_uni),
-  richness_uniqueness %>% transmute(Model = "Glob", Usage, P = Pval_glob)
+  richness_uniqueness %>% transmute(Model = "Uni", Usage, SES = SES_uni, P = Pval_uni),
+  richness_uniqueness %>% transmute(Model = "Glob", Usage, SES = SES_glob, P = Pval_glob)
 ) %>%
   group_by(Model) %>%
   summarise(n_combos = n(),
-            n_higher = sum(null_direction(P) == "Higher than random", na.rm = TRUE),
-            n_lower  = sum(null_direction(P) == "Lower than random", na.rm = TRUE),
+            n_higher = sum(null_direction(P, SES) == "Higher than random", na.rm = TRUE),
+            n_lower  = sum(null_direction(P, SES) == "Lower than random", na.rm = TRUE),
             .groups = "drop")
 
 print(null_summary)

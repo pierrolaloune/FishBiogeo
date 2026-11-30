@@ -67,7 +67,7 @@ null_mean <- tidyr::expand_grid(Realm = names(pools), Usage = USAGES) %>%
                      mutate(Usage = Usage, Realm = Realm, Axis = .x, n_sp = n_u, n_pool = nrow(M), .before = 1))
   }) %>%
   mutate(
-    Direction = null_direction(Pval),
+    Direction = null_direction(Pval, SES),
     Usage     = factor(Usage, levels = USAGES),
     Realm     = factor(Realm, levels = c(REALMS, "World")),
     Axis      = factor(Axis, levels = AXES)
@@ -85,7 +85,7 @@ realm_shift <- null_mean %>%
            t = unname(tt$statistic), df = unname(tt$parameter), Pval = tt$p.value, n_pos = sum(d$Observed > 0))
   }) %>%
   ungroup() %>%
-  mutate(Direction = case_when(Pval >= 0.05 ~ "Not different from 0", Mean > 0 ~ "Positive", TRUE ~ "Negative")) %>%
+  mutate(Direction = case_when(Pval > 0.05 ~ "Not different from 0", Mean > 0 ~ "Positive", TRUE ~ "Negative")) %>%
   arrange(Axis, Usage)
 
 print(realm_shift, n = Inf)

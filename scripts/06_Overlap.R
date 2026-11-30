@@ -74,7 +74,7 @@ overlap <- tryCatch(
   }),
   finally = future::plan(old_plan)
 ) %>%
-  mutate(Usage = factor(Usage, levels = USAGES), Direction = null_direction(Pval)) %>%
+  mutate(Usage = factor(Usage, levels = USAGES), Direction = null_direction(Pval, SES)) %>%
   arrange(Usage, Realm_1, Realm_2)
 
 n_short <- sum(overlap$Nreps < N_REPS, na.rm = TRUE)
