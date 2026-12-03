@@ -86,7 +86,7 @@ table_core <- core_tpd %>%
     Usage                   = as.character(Usage),
     `Observed (%)`          = sprintf("%.2f", Observed),
     `Expected (%) [95% CI]` = sprintf("%.2f [%.2f, %.2f]", MeanRd, CI025Rd, CI975Rd),
-    SES                     = if_else(is.finite(SES), sprintf("%.1f", SES), NA_character_),
+    SES                     = if_else(is.finite(SES), fmt_num(SES), NA_character_),
     P                       = fmt_p(Pval)
   )
 

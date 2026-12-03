@@ -78,10 +78,10 @@ null_table <- function(df, obs, mean, lo, hi, ses, p) {
       Usage           = as.character(Usage),
       Realm           = as.character(Realm),
       `n sp`          = n_sp,
-      `Observed (%)`  = round({{ obs }}, 1),
-      `Null mean (%)` = round({{ mean }}, 1),
-      `Null 95% CI`   = sprintf("%.1f - %.1f", {{ lo }}, {{ hi }}),
-      SES             = round({{ ses }}, 2),
+      `Observed (%)`  = fmt_num({{ obs }}, 1),
+      `Null mean (%)` = fmt_num({{ mean }}, 1),
+      `Null 95% CI`   = paste0(fmt_num({{ lo }}, 1), ", ", fmt_num({{ hi }}, 1)),
+      SES             = fmt_num({{ ses }}),
       P               = fmt_p({{ p }})
     )
 }
