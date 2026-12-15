@@ -98,7 +98,7 @@ print(table_overlap, n = Inf, width = Inf)
 
 # --- Figure -------------------------------------------------------------------
 
-panel_titles <- setNames(paste0(LETTERS[seq_along(USAGES)], "  ", USAGES), USAGES)
+panel_titles <- setNames(paste0(letters[seq_along(USAGES)], "  ", USAGES), USAGES)
 
 net_edges <- overlap %>%
   filter(is.finite(Observed)) %>%

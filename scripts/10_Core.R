@@ -22,8 +22,8 @@ FIGURES <- tribble(
 
 CORE_4D_QUANT <- CORE_QUANT
 
-TITLE_A <- "A  Morphological common core of each human use across biogeographical realms"
-TITLE_B <- "B  Morphological spectra of each human use across biogeographical realms"
+TITLE_A <- "a  Morphological common core of each human use across biogeographical realms"
+TITLE_B <- "b  Morphological spectra of each human use across biogeographical realms"
 
 MARGIN_MM    <- 2
 SPACING_MM   <- 3

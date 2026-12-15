@@ -5,9 +5,19 @@
 .Ruserdata
 Rplots.pdf
 
-# Manuscript drafts and their LaTeX typesetting
+# Office lock files and OS clutter
+~$*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# AI assistant files
+graphify-out/
+.claude/
+CLAUDE.md
+
+# Manuscript drafts
 papers/
-latex/
 
 # Created by scripts/01_Data.R
 dataPrepared/species_realm.rds

@@ -18,9 +18,9 @@ layers <- map_layers()
 TITLE_ROW_MM <- 5
 SES_H_MM     <- 32
 
-TITLE_A <- "A  Morphological richness and uniqueness"
-TITLE_B <- "B  Morphological richness"
-TITLE_C <- "C  Morphological uniqueness"
+TITLE_A <- "a  Morphological richness and uniqueness"
+TITLE_B <- "b  Morphological richness"
+TITLE_C <- "c  Morphological uniqueness"
 Y_TITLE <- "Percentage of\nglobal morphospace"
 
 anchors <- tribble(

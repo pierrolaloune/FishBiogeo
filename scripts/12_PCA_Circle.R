@@ -98,7 +98,7 @@ plot_circle <- function(ax) {
 
 fig <- purrr::map(AXIS_PAIRS, plot_circle) %>%
   wrap_plots(nrow = 1, guides = "collect") +
-  plot_annotation(tag_levels = "A") &
+  plot_annotation(tag_levels = "a") &
   theme(legend.position = "bottom", plot.tag = element_text(size = BASE_PT + 1, face = "bold"))
 
 # --- Save ---------------------------------------------------------------------
